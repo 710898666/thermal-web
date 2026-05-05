@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>配置管理 · HScope</title>
+<style>
+:root {
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --placed: #059669;
+  --unplaced: #DC2626;
+  --warn: #D97706;
+  --bg: #F8FAFC;
+  --panel: #FFFFFF;
+  --border: #E2E8F0;
+  --text: #0F172A;
+  --muted: #64748B;
+  --muted-bg: #F1F5F9;
+  --nav-bg: #F5F7FA;
+  --nav-text: #334155;
+  --nav-section: #64748B;
+  --nav-hover: #E8EEF5;
+  --nav-active: #DBEAFE;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Segoe UI", "PingFang SC", sans-serif; color: var(--text); font-size: 13px; overflow: hidden; height: 100vh; }
+
+/* ========== 菜单栏(复用 thermal-book 样式) ========== */
+.menubar { height: 30px; background: #FAFBFC; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 4px; user-select: none; font-size: 12.5px; }
+.menu { position: relative; }
+.menu-title { padding: 5px 11px; cursor: default; border-radius: 3px; display: inline-block; }
+.menu.open .menu-title, .menu-title:hover { background: var(--nav-hover); }
+.menu-title .hot { text-decoration: underline; }
+.menu-dropdown { position: absolute; top: 100%; left: 0; min-width: 260px; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(15,23,42,0.12); border-radius: 4px; padding: 4px 0; z-index: 200; display: none; }
+.menu.open .menu-dropdown { display: block; }
+.menu-item { padding: 6px 16px 6px 28px; cursor: pointer; display: flex; align-items: center; gap: 12px; position: relative; }
+.menu-item:hover { background: var(--nav-hover); }
+.menu-item.disabled { color: var(--muted); cursor: not-allowed; }
+.menu-item.disabled:hover { background: transparent; }
+.menu-item .check { position: absolute; left: 10px; font-size: 11px; }
+.menu-item .label { flex: 1; }
+.menu-item .shortcut { color: var(--muted); font-size: 11px; }
+.menu-item .arrow { color: var(--muted); font-size: 10px; }
+.menu-divider { height: 1px; background: var(--border); margin: 4px 0; }
+.menu-sub { position: relative; }
+.menu-sub .submenu { position: absolute; top: -5px; left: 100%; min-width: 200px; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(15,23,42,0.12); border-radius: 4px; padding: 4px 0; display: none; }
+.menu-sub:hover .submenu { display: block; }
+.menubar-spacer { flex: 1; }
+.menubar-right { display: flex; align-items: center; gap: 14px; padding-right: 10px; color: var(--muted); font-size: 12px; }
+.menubar-right .breadcrumb .board { color: var(--text); font-weight: 500; }
+.menubar-right .user-chip { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #3B82F6, #8B5CF6); color: white; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; }
+
+/* ========== Shell ========== */
+.shell { display: grid; grid-template-columns: 230px 1fr; height: calc(100vh - 30px); }
+
+/* 左导航 */
+.sidenav { background: var(--nav-bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.sidenav-head { padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--panel); }
+.sidenav-head .board-name { font-weight: 600; font-size: 13px; }
+.sidenav-head .board-sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+.sidenav-section { padding: 6px 0; }
+.section-title { padding: 8px 14px 4px; font-size: 10.5px; color: var(--nav-section); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+.nav-item { display: flex; align-items: center; gap: 8px; padding: 6px 14px; color: var(--nav-text); text-decoration: none; font-size: 13px; cursor: pointer; border-left: 3px solid transparent; }
+.nav-item:hover { background: var(--nav-hover); }
+.nav-item.active { background: var(--nav-active); color: var(--primary); font-weight: 500; border-left-color: var(--primary); }
+.nav-item.mock { color: #64748B; }
+.nav-item .icon { width: 16px; text-align: center; font-size: 13px; }
+.sidenav-section.settings { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: #FAFBFC; }
+
+/* 器件树 */
+.device-tree { flex: 1; overflow-y: auto; padding: 0 0 8px; }
+.cat-header { display: flex; align-items: center; gap: 6px; padding: 5px 14px; cursor: pointer; color: var(--nav-text); font-size: 12.5px; font-weight: 500; }
+.cat-header:hover { background: var(--nav-hover); }
+.cat-header .caret { font-size: 10px; color: var(--muted); width: 10px; display: inline-block; transition: transform 0.15s; }
+.cat-header.collapsed .caret { transform: rotate(-90deg); }
+.cat-header .cnt { margin-left: auto; color: var(--muted); font-size: 11px; }
+.cat-header.collapsed + .cat-items { display: none; }
+.tree-item { padding: 3px 14px 3px 32px; cursor: pointer; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; border-left: 3px solid transparent; }
+.tree-item:hover { background: var(--nav-hover); color: var(--text); }
+.tree-item.in-diff { color: var(--unplaced); }
+.tree-item.in-diff::after { content: "·不上件"; font-size: 10px; color: var(--unplaced); margin-left: auto; }
+.tree-item.in-override { color: var(--warn); }
+.tree-item.in-override::after { content: "·替代编码"; font-size: 10px; color: var(--warn); margin-left: auto; }
+.tree-item .tid { font-family: ui-monospace, monospace; font-weight: 600; min-width: 28px; }
+
+/* ========== 主区 ========== */
+.main { display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+.view-toolbar {
+  height: 44px; background: var(--panel); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 14px; gap: 10px; flex-shrink: 0;
+}
+.view-title { font-weight: 600; font-size: 14px; }
+.view-title .icon { margin-right: 6px; }
+.vt-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+.vt-spacer { flex: 1; }
+.auto-save { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.vt-btn { padding: 5px 9px; background: transparent; border: 1px solid transparent; border-radius: 4px; cursor: pointer; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.vt-btn:hover { background: var(--muted-bg); color: var(--text); }
+
+/* 工作区内部:配置列表 + 编辑区 */
+.work { flex: 1; display: grid; grid-template-columns: 220px 1fr; overflow: hidden; }
+
+/* 内部配置列表 */
+.cfg-list-panel { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.cfg-list-head { padding: 10px 12px 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+.cfg-list { flex: 1; overflow-y: auto; padding: 0 6px; }
+.cfg-item { position: relative; padding: 8px 10px; margin: 2px 0; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.cfg-item:hover { background: var(--muted-bg); }
+.cfg-item.active { background: var(--nav-active); }
+.cfg-item.active .cfg-name { color: var(--primary); font-weight: 600; }
+.cfg-item .lock-icon { color: var(--muted); font-size: 11px; }
+.cfg-name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-diff-badge { font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #FEE2E2; color: var(--unplaced); font-weight: 600; }
+.cfg-diff-badge.zero { background: var(--muted-bg); color: var(--muted); }
+.menu-btn { opacity: 0; background: none; border: none; padding: 2px 6px; cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; border-radius: 4px; }
+.cfg-item:hover .menu-btn { opacity: 1; }
+.menu-btn:hover { background: #CBD5E1; }
+.cfg-list-foot { padding: 8px 10px; border-top: 1px solid var(--border); }
+.btn-new { width: 100%; padding: 8px; border: 1px dashed var(--border); background: transparent; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.btn-new:hover { border-color: var(--primary); color: var(--primary); }
+
+/* 编辑区 */
+.edit-area { display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+.edit-header {
+  padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 14px;
+}
+.edit-header .info { flex: 1; min-width: 0; }
+.edit-header .name { font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+.edit-header .desc { color: var(--muted); font-size: 12px; }
+.edit-header .actions { display: flex; gap: 6px; }
+.btn { padding: 5px 11px; border: 1px solid var(--border); background: var(--panel); border-radius: 5px; cursor: pointer; font-size: 13px; color: var(--text); }
+.btn:hover { background: var(--muted-bg); }
+.btn.primary { background: var(--primary); color: white; border-color: var(--primary); }
+.btn.primary:hover { background: var(--primary-hover); }
+.btn.danger { color: var(--unplaced); }
+.btn.danger:hover { background: #FEE2E2; }
+
+.locked-banner { background: #FEF3C7; border: 1px solid #FDE68A; color: #92400E; padding: 8px 14px; margin: 10px 18px 0; border-radius: 5px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.locked-banner a { color: #92400E; text-decoration: underline; cursor: pointer; }
+
+.workspace { flex: 1; padding: 14px 18px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; overflow: hidden; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+.panel-header { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13px; }
+.panel-header .hint { font-weight: normal; color: var(--muted); font-size: 12px; }
+.panel-header .spacer { flex: 1; }
+
+/* 3D(生产者,可点击) */
+.board-wrap { flex: 1; padding: 12px; overflow: auto; display: flex; align-items: center; justify-content: center; background: #0A1F3D; }
+.board-svg { max-width: 100%; max-height: 100%; }
+.device { cursor: pointer; transition: opacity 0.15s; }
+.device:hover .device-rect { stroke-width: 3; }
+.device.locked { cursor: not-allowed; }
+.device.locked:hover .device-rect { stroke-width: 1; }
+.device-rect { fill: #111827; stroke: #F59E0B; stroke-width: 1; }
+.device.unplaced .device-rect { fill: #E5E7EB; stroke: #CBD5E1; stroke-dasharray: 4 2; }
+.device.overridden .device-rect { fill: #7C2D12; stroke: #FB923C; stroke-width: 2; }
+.device-label { fill: #FCD34D; font-size: 11px; font-weight: 600; pointer-events: none; text-anchor: middle; }
+.device.unplaced .device-label { fill: #94A3B8; }
+.device.overridden .device-label { fill: #FED7AA; }
+
+/* 差异面板:单表 */
+.diff-body { flex: 1; overflow: auto; }
+.diff-toolbar {
+  padding: 8px 14px; border-bottom: 1px solid var(--border);
+  background: #FBFCFD; display: flex; gap: 8px; align-items: center;
+}
+.diff-toolbar .btn { font-size: 12px; padding: 4px 10px; }
+.diff-toolbar .muted-info { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+.diff-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.diff-table th {
+  text-align: left; padding: 8px 12px; background: #FAFBFC; font-weight: 500;
+  color: var(--muted); font-size: 11px; position: sticky; top: 0; z-index: 1;
+  border-bottom: 1px solid var(--border);
+}
+.diff-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.diff-table tr:hover td { background: #FAFBFC; }
+
+.id-cell { font-family: ui-monospace, monospace; font-weight: 600; }
+.cat-pill { display: inline-block; padding: 1px 7px; font-size: 11px; border-radius: 3px; background: var(--muted-bg); color: var(--muted); }
+.code-mono { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+
+/* "本配置"列的 pill 两种视觉 */
+.val-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 12px; font-size: 12px; font-weight: 500;
+  font-family: ui-monospace, monospace;
+  cursor: pointer; border: 1px solid transparent;
+}
+.val-pill.unplaced { background: #FEE2E2; color: var(--unplaced); }
+.val-pill.unplaced:hover { background: #FECACA; }
+.val-pill.override { background: #FEF3C7; color: #92400E; }
+.val-pill.override:hover { background: #FDE68A; }
+.val-pill .ico { font-size: 11px; }
+
+/* 操作按钮 */
+.row-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.btn-icon {
+  padding: 3px 8px; background: transparent; border: 1px solid var(--border);
+  border-radius: 4px; cursor: pointer; font-size: 12px; color: var(--muted);
+}
+.btn-icon:hover { border-color: var(--primary); color: var(--primary); }
+.btn-icon.danger:hover { border-color: var(--placed); color: var(--placed); }
+
+.diff-global-empty { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.diff-global-empty .icon { font-size: 28px; opacity: 0.3; }
+.diff-global-empty .hint { line-height: 1.7; }
+
+/* Modal */
+.mask { position: fixed; inset: 0; background: rgba(15,23,42,0.5); display: none; align-items: center; justify-content: center; z-index: 500; }
+.mask.show { display: flex; }
+.modal { background: var(--panel); border-radius: 10px; padding: 22px; width: 480px; max-height: 80vh; display: flex; flex-direction: column; }
+.modal.wide { width: 640px; }
+.modal h3 { margin: 0 0 14px; }
+.modal .form-row { margin-bottom: 12px; }
+.modal label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.modal input, .modal textarea, .modal select { width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 5px; font-family: inherit; font-size: 13px; }
+.modal textarea { resize: vertical; min-height: 56px; }
+.modal .foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.search-list { flex: 1; overflow-y: auto; border: 1px solid var(--border); border-radius: 5px; margin-top: 8px; }
+.search-list .row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.search-list .row:hover { background: var(--muted-bg); }
+.search-list .row:last-child { border-bottom: none; }
+.search-list .row.already { opacity: 0.5; cursor: not-allowed; }
+.search-list .row .id { font-family: ui-monospace, monospace; font-weight: 600; font-size: 13px; }
+.search-list .row .sub { font-size: 12px; color: var(--muted); }
+.search-toolbar { display: flex; gap: 8px; margin-bottom: 6px; }
+.search-toolbar input { flex: 1; }
+.search-summary { padding: 6px 0; font-size: 12px; color: var(--muted); }
+
+/* 编码选项卡片 */
+.code-opt {
+  border: 2px solid var(--border); border-radius: 7px; padding: 10px 14px;
+  cursor: pointer; display: flex; align-items: center; gap: 14px;
+  transition: all 0.1s;
+}
+.code-opt:hover { border-color: var(--primary); background: #F8FAFC; }
+.code-opt.current { border-color: var(--warn); background: #FFFBEB; }
+.code-opt.default { background: #F0FDF4; border-color: #BBF7D0; }
+.code-opt .radio { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #CBD5E1; flex-shrink: 0; }
+.code-opt.current .radio { border-color: var(--warn); background: radial-gradient(circle, var(--warn) 40%, white 45%); }
+.code-opt .body { flex: 1; min-width: 0; }
+.code-opt .code-name { font-family: ui-monospace, monospace; font-weight: 600; font-size: 13px; }
+.code-opt .code-tag { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 3px; margin-left: 6px; }
+.code-opt .code-tag.def { background: #DCFCE7; color: var(--placed); }
+.code-opt .code-tag.alt { background: #FEF3C7; color: #92400E; }
+.code-opt .desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.code-opt .params { display: flex; gap: 14px; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.code-opt .params b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.ctx-menu { position: absolute; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); padding: 4px 0; z-index: 300; min-width: 140px; display: none; }
+.ctx-menu.show { display: block; }
+.ctx-menu .item { padding: 7px 14px; cursor: pointer; font-size: 13px; }
+.ctx-menu .item:hover { background: var(--muted-bg); }
+.ctx-menu .item.danger { color: var(--unplaced); }
+.ctx-menu .divider { height: 1px; background: var(--border); margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<!-- ========== 菜单栏 ========== -->
+<div class="menubar">
+  <div class="menu" data-menu="file">
+    <span class="menu-title"><span class="hot">文</span>件</span>
+    <div class="menu-dropdown">
+      <div class="menu-item disabled">新建配置...<span class="shortcut">Ctrl+N</span></div>
+      <div class="menu-item disabled">导入配置...</div>
+      <div class="menu-item disabled">导出配置...</div>
+    </div>
+  </div>
+  <div class="menu" data-menu="edit">
+    <span class="menu-title"><span class="hot">编</span>辑</span>
+    <div class="menu-dropdown">
+      <div class="menu-item disabled">撤销<span class="shortcut">Ctrl+Z</span></div>
+      <div class="menu-item disabled">重做<span class="shortcut">Ctrl+Y</span></div>
+    </div>
+  </div>
+  <div class="menu" data-menu="view">
+    <span class="menu-title"><span class="hot">视</span>图</span>
+    <div class="menu-dropdown">
+      <div class="menu-item"><span class="check">✓</span><span class="label">显示 3D 透视</span></div>
+      <div class="menu-item"><span class="check">✓</span><span class="label">显示栅格</span></div>
+      <div class="menu-divider"></div>
+      <div class="menu-item menu-sub">
+        <span class="label">切换配置</span><span class="arrow">▶</span>
+        <div class="submenu" id="viewMenuConfigs"></div>
+      </div>
+      <div class="menu-item disabled">
+        <span class="label">单板配置管理...</span>
+        <span class="shortcut">Ctrl+Shift+B</span>
+      </div>
+    </div>
+  </div>
+  <div class="menu" data-menu="collab">
+    <span class="menu-title"><span class="hot">协</span>同</span>
+    <div class="menu-dropdown">
+      <div class="menu-item disabled">发布配置给下游</div>
+      <div class="menu-item disabled">评审请求...</div>
+    </div>
+  </div>
+  <div class="menu" data-menu="settings">
+    <span class="menu-title"><span class="hot">设</span>置</span>
+    <div class="menu-dropdown">
+      <div class="menu-item disabled">偏好设置...</div>
+    </div>
+  </div>
+
+  <div class="menubar-spacer"></div>
+  <div class="menubar-right">
+    <div class="breadcrumb">硬件部 / DPU 项目 / <span class="board">DPU-V3 主板</span> / 配置管理</div>
+    <div class="user-chip" title="张小天">ZT</div>
+  </div>
+</div>
+
+<!-- ========== Shell ========== -->
+<div class="shell">
+  <!-- 左导航 -->
+  <aside class="sidenav">
+    <div class="sidenav-head">
+      <div class="board-name">DPU-V3 主板</div>
+      <div class="board-sub">v2.1 · Rev B</div>
+    </div>
+
+    <div class="sidenav-section">
+      <div class="section-title">设计任务书</div>
+      <a class="nav-item mock"><span class="icon">🔲</span>3D 单板视图</a>
+      <a class="nav-item mock" href="thermal-book.html"><span class="icon">🌡️</span>热设计说明书</a>
+      <a class="nav-item mock"><span class="icon">📏</span>结构要素说明书</a>
+      <a class="nav-item mock"><span class="icon">✓</span>BOM 验证</a>
+      <a class="nav-item mock"><span class="icon">🔗</span>接口校验</a>
+    </div>
+
+    <!-- ★ 配置管理 active -->
+    <div class="sidenav-section settings">
+      <div class="section-title">单板设置</div>
+      <a class="nav-item active"><span class="icon">⚙</span>配置管理</a>
+    </div>
+
+    <div class="sidenav-section" style="flex:1; display:flex; flex-direction:column; overflow:hidden;">
+      <div class="section-title">器件导航树</div>
+      <div class="device-tree" id="deviceTree"></div>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <div class="main">
+    <!-- 视图内工具条 -->
+    <div class="view-toolbar">
+      <div class="view-title"><span class="icon">⚙</span>配置管理</div>
+      <div class="vt-sep"></div>
+      <span style="color:var(--muted); font-size:12px">编辑"不上件"器件清单 · 下游说明书实时同步</span>
+      <div class="vt-spacer"></div>
+      <span class="auto-save" id="autoSave"></span>
+      <button class="vt-btn" onclick="mockAlert('对比配置(伪按钮)')">📊 对比配置</button>
+      <button class="vt-btn" onclick="mockAlert('导入(伪)')">📥 导入</button>
+      <button class="vt-btn" onclick="mockAlert('导出(伪)')">📤 导出</button>
+      <button class="vt-btn" onclick="mockAlert('审计日志(伪)')">📜 审计</button>
+    </div>
+
+    <!-- 工作区:配置列表 + 编辑区 -->
+    <div class="work">
+      <!-- 配置列表(内部,和左侧 HScope 导航不同用途) -->
+      <div class="cfg-list-panel">
+        <div class="cfg-list-head">所有配置</div>
+        <div class="cfg-list" id="configList"></div>
+        <div class="cfg-list-foot">
+          <button class="btn-new" onclick="openNewConfig()">+ 新建配置</button>
+        </div>
+      </div>
+
+      <!-- 编辑区 -->
+      <div class="edit-area">
+        <div class="edit-header">
+          <div class="info">
+            <div class="name" id="hName">—</div>
+            <div class="desc" id="hDesc"></div>
+          </div>
+          <div class="actions" id="hActions"></div>
+        </div>
+
+        <div id="lockedBanner" class="locked-banner" style="display:none">
+          <span>🔒</span>
+          <span>默认（满配）不可编辑。<a onclick="copyCurrent()">复制一份</a>来定制。</span>
+        </div>
+
+        <div class="workspace" id="workspace">
+          <div class="panel">
+            <div class="panel-header">
+              🔲 单板视图
+              <span class="hint">点击器件 = 设置本配置值</span>
+            </div>
+            <div class="board-wrap">
+              <svg id="board" class="board-svg" viewBox="0 0 760 460"></svg>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <span>差异器件</span>
+              <span class="hint" id="diffCount">0</span>
+            </div>
+            <div class="diff-toolbar">
+              <button class="btn primary" id="btnAddDiff" style="font-size:12px; padding:4px 11px;" onclick="openValuePicker()">+ 添加差异</button>
+              <button class="btn danger" id="btnClearDiff" style="font-size:12px; padding:4px 11px;" onclick="clearAllDiff()">清空差异</button>
+              <span class="muted-info" id="diffSummary"></span>
+            </div>
+            <div class="diff-body" id="diffBody"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modals -->
+<div class="mask" id="maskNew">
+  <div class="modal">
+    <h3>新建配置</h3>
+    <div class="form-row"><label>配置名称</label><input id="newName" placeholder="例如:低配 · 4 算力版"/></div>
+    <div class="form-row"><label>说明（可选）</label><textarea id="newDesc"></textarea></div>
+    <div class="form-row"><label>基于哪个配置创建</label><select id="newBase"></select></div>
+    <div class="foot">
+      <button class="btn" onclick="closeModal('maskNew')">取消</button>
+      <button class="btn primary" onclick="confirmNewConfig()">创建</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="maskRename">
+  <div class="modal">
+    <h3>编辑配置信息</h3>
+    <div class="form-row"><label>配置名称</label><input id="rnName"/></div>
+    <div class="form-row"><label>说明</label><textarea id="rnDesc"></textarea></div>
+    <div class="foot">
+      <button class="btn" onclick="closeModal('maskRename')">取消</button>
+      <button class="btn primary" onclick="confirmRename()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 统一的值选择器:Step 1 选位号 → Step 2 选本配置下的值 -->
+<div class="mask" id="maskPick">
+  <div class="modal wide">
+    <h3 id="pickTitle">添加差异</h3>
+
+    <!-- Step 1: 选位号 -->
+    <div id="pickStep1">
+      <div style="margin-bottom:10px; font-size:12px; color:var(--muted)">
+        选择要为本配置设置差异值的位号:
+      </div>
+      <div class="search-toolbar">
+        <input id="pickSearchInput" placeholder="搜索位号、器件名、编码..." oninput="renderPickStep1()"/>
+        <select id="pickCategory" onchange="renderPickStep1()"></select>
+      </div>
+      <div class="search-summary" id="pickSummary"></div>
+      <div class="search-list" id="pickList" style="max-height:400px"></div>
+    </div>
+
+    <!-- Step 2: 选值 -->
+    <div id="pickStep2" style="display:none">
+      <div style="margin-bottom:12px; padding:10px 12px; background:#F1F5F9; border-radius:6px; display:flex; align-items:center; gap:10px;">
+        <span style="font-family:ui-monospace,monospace; font-weight:600;" id="pickStep2Id"></span>
+        <span id="pickStep2Name" style="color:var(--muted); font-size:12px;"></span>
+      </div>
+      <div style="margin-bottom:8px; font-size:12px; color:var(--muted)">设置"本配置"下该位号的状态:</div>
+
+      <!-- 快捷操作:默认 / 不上件 -->
+      <div id="pickQuickOps" style="display:flex; gap:8px; margin-bottom:14px;"></div>
+
+      <!-- 替代编码手动输入区 -->
+      <div id="pickCodeSection" style="border-top:1px solid var(--border); padding-top:14px;">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">或指定替代编码:</div>
+        <div style="display:flex; gap:8px; align-items:flex-start;">
+          <input id="pickCodeInput" placeholder="输入替代编码，如 NVIDIA-A100" style="flex:1; padding:8px 10px; border:1px solid var(--border); border-radius:5px; font-family:ui-monospace,monospace; font-size:13px;"/>
+          <button class="btn primary" id="pickCodeConfirm" onclick="pickApplyCode()">应用</button>
+        </div>
+        <div id="pickCodeHint" style="font-size:11px; color:var(--muted); margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <button class="btn" id="pickBackBtn" style="display:none" onclick="pickBackToStep1()">← 返回</button>
+      <div style="flex:1"></div>
+      <button class="btn" onclick="closeModal('maskPick')">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="ctx-menu" id="ctxMenu"></div>
+
+<script src="js/store.js"></script>
+<script>
+// ============================================================
+// 状态
+// ============================================================
+let currentConfigId = new URLSearchParams(location.search).get('cfg') || 'default';
+let renamingId = null;
+const collapsedCats = new Set();
+
+function currentCfg() { return Store.configurations.find(c => c.id === currentConfigId) || Store.configurations[0]; }
+function isLocked() { return currentConfigId === 'default'; }
+
+// ============================================================
+// 菜单栏
+// ============================================================
+document.querySelectorAll('.menu').forEach(m => {
+  m.addEventListener('mouseenter', () => {
+    if (document.querySelector('.menu.open')) {
+      document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+      m.classList.add('open');
+    }
+  });
+  m.querySelector('.menu-title').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const wasOpen = m.classList.contains('open');
+    document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+    if (!wasOpen) m.classList.add('open');
+  });
+});
+document.addEventListener('click', (e) => {
+  document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+  if (!e.target.closest('.ctx-menu') && !e.target.classList.contains('menu-btn')) hideCtx();
+});
+
+function renderViewMenuConfigs() {
+  const sub = document.getElementById('viewMenuConfigs');
+  sub.innerHTML = Store.configurations.map(c => {
+    const cur = c.id === currentConfigId;
+    return `<div class="menu-item" onclick="switchConfig('${c.id}');event.stopPropagation()">
+      <span class="check">${cur ? '●' : ''}</span>
+      <span class="label">${esc(c.name)}</span>
+    </div>`;
+  }).join('');
+}
+
+function mockAlert(m) { alert(m); }
+
+// ============================================================
+// 左侧器件树(跟着当前配置显示哪些器件在差异集里)
+// ============================================================
+function renderDeviceTree() {
+  const tree = document.getElementById('deviceTree');
+  const unplacedIds = new Set(Store.getDiffUnplaced(currentConfigId).map(c => c.id));
+  const overriddenIds = new Set(Store.getDiffCodeOverrides(currentConfigId).map(c => c.id));
+  const byCat = {};
+  Store.components.forEach(c => {
+    if (!byCat[c.category]) byCat[c.category] = [];
+    byCat[c.category].push(c);
+  });
+  tree.innerHTML = Object.keys(byCat).map(cat => {
+    const list = byCat[cat];
+    const collapsed = collapsedCats.has(cat);
+    const items = list.map(c => {
+      const isUnplaced = unplacedIds.has(c.id);
+      const isOverridden = overriddenIds.has(c.id);
+      let cls = 'tree-item';
+      if (isUnplaced) cls += ' in-diff';
+      if (isOverridden) cls += ' in-override';
+      return `<div class="${cls}" title="${esc(c.name)}">
+        <span class="tid">${c.id}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name)}</span>
+      </div>`;
+    }).join('');
+    return `<div>
+      <div class="cat-header ${collapsed ? 'collapsed' : ''}" onclick="toggleCat('${cat}')">
+        <span class="caret">▼</span><span>${esc(cat)}</span><span class="cnt">${list.length}</span>
+      </div>
+      <div class="cat-items">${items}</div>
+    </div>`;
+  }).join('');
+}
+function toggleCat(cat) {
+  if (collapsedCats.has(cat)) collapsedCats.delete(cat); else collapsedCats.add(cat);
+  renderDeviceTree();
+}
+
+// ============================================================
+// 配置列表
+// ============================================================
+function renderConfigList() {
+  const el = document.getElementById('configList');
+  el.innerHTML = '';
+  Store.configurations.forEach(cfg => {
+    const diff = Store.countDiff(cfg.id);
+    const item = document.createElement('div');
+    item.className = 'cfg-item' + (cfg.id === currentConfigId ? ' active' : '');
+    item.innerHTML = `
+      ${cfg.locked ? '<span class="lock-icon">🔒</span>' : ''}
+      <span class="cfg-name" title="${esc(cfg.name)}">${esc(cfg.name)}</span>
+      <span class="cfg-diff-badge ${diff === 0 ? 'zero' : ''}">${diff}</span>
+      ${cfg.locked ? '' : '<button class="menu-btn" data-id="' + cfg.id + '">⋯</button>'}
+    `;
+    item.onclick = (e) => {
+      if (e.target.classList.contains('menu-btn')) { showConfigMenu(e, cfg.id); return; }
+      switchConfig(cfg.id);
+    };
+    el.appendChild(item);
+  });
+}
+
+// ============================================================
+// 编辑区 header / 3D / 差异表
+// ============================================================
+function renderHeader() {
+  const cfg = currentCfg();
+  document.getElementById('hName').textContent = cfg.name;
+  document.getElementById('hDesc').textContent = cfg.description || '—';
+  document.getElementById('lockedBanner').style.display = isLocked() ? 'flex' : 'none';
+
+  const actions = document.getElementById('hActions');
+  if (isLocked()) {
+    actions.innerHTML = `<button class="btn primary" onclick="copyCurrent()">复制一份编辑</button>`;
+  } else {
+    actions.innerHTML = `
+      <button class="btn" onclick="openRename('${cfg.id}')">✎ 重命名</button>
+      <button class="btn" onclick="copyCurrent()">⎘ 复制</button>
+      <button class="btn danger" onclick="deleteCurrent()">🗑 删除</button>
+    `;
+  }
+}
+
+function renderBoard() {
+  const svg = document.getElementById('board');
+  const frame = `<rect x="5" y="5" width="750" height="450" fill="#0A1F3D" rx="8"/>
+                 <rect x="12" y="12" width="736" height="436" fill="#0F2F5C" rx="6" opacity="0.5"/>`;
+  const devs = Store.components.map(c => {
+    const st = Store.getStatus(currentConfigId, c.id);
+    const effCode = Store.getEffectiveCode(currentConfigId, c.id);
+    const isOverridden = effCode !== c.code && st === 'placed';
+    let cls = 'device';
+    if (st === 'unplaced') cls += ' unplaced';
+    else if (isOverridden) cls += ' overridden';
+    if (isLocked()) cls += ' locked';
+    const cx = c.x + c.w / 2, cy = c.y + c.h / 2 + 4;
+    const titleLine = st === 'unplaced' ? '⚠️ 不上件'
+                     : isOverridden ? `🔀 替代编码: ${effCode}`
+                     : '上件';
+    return `<g class="${cls}" onclick="onBoardClick('${c.id}', event)">
+      <rect class="device-rect" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="3"/>
+      <text class="device-label" x="${cx}" y="${cy}">${c.id}</text>
+      <title>${c.id} · ${c.name}\n${titleLine}${isLocked() ? '' : ' · 点击设置本配置值'}</title>
+    </g>`;
+  }).join('');
+  svg.innerHTML = frame + devs;
+}
+
+function renderDiff() {
+  const unplaced = Store.getDiffUnplaced(currentConfigId);
+  const overrides = Store.getDiffCodeOverrides(currentConfigId);
+  const total = unplaced.length + overrides.length;
+
+  document.getElementById('diffCount').textContent =
+    total === 0 ? '本配置与默认一致' : `${total} 处差异`;
+  document.getElementById('diffSummary').textContent =
+    total === 0 ? '' : `${unplaced.length} 不上件 · ${overrides.length} 替代编码`;
+
+  // 按钮禁用状态
+  const addBtn = document.getElementById('btnAddDiff');
+  const clearBtn = document.getElementById('btnClearDiff');
+  if (addBtn) addBtn.disabled = isLocked();
+  if (clearBtn) clearBtn.disabled = isLocked() || total === 0;
+  if (addBtn) addBtn.style.opacity = addBtn.disabled ? '0.4' : '';
+  if (clearBtn) clearBtn.style.opacity = clearBtn.disabled ? '0.4' : '';
+
+  const body = document.getElementById('diffBody');
+  if (total === 0) {
+    body.innerHTML = `<div class="diff-global-empty">
+      <div class="icon">${isLocked() ? '🔒' : '✨'}</div>
+      <div class="hint">${isLocked()
+        ? '默认配置 = 所有器件按默认编码上件,无差异'
+        : '本配置目前与默认一致<br>点"+ 添加差异"或直接点 3D 板上的器件开始编辑'}</div>
+    </div>`;
+    return;
+  }
+
+  // 合并两类差异到单表,按位号排序
+  const rows = [
+    ...unplaced.map(c => ({ comp: c, kind: 'unplaced' })),
+    ...overrides.map(c => ({ comp: c, kind: 'override' })),
+  ].sort((a, b) => a.comp.id.localeCompare(b.comp.id, undefined, { numeric: true }));
+
+  body.innerHTML = `
+    <table class="diff-table">
+      <thead>
+        <tr>
+          <th style="width:64px">位号</th>
+          <th>器件</th>
+          <th style="width:80px">类别</th>
+          <th style="width:140px">默认编码</th>
+          <th style="width:170px">本配置</th>
+          <th style="width:90px; text-align:right">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(({ comp, kind }) => {
+          const pill = kind === 'unplaced'
+            ? `<span class="val-pill unplaced" onclick="openValuePickerFor('${comp.id}')" title="点击修改"><span class="ico">❌</span>不上件</span>`
+            : `<span class="val-pill override" onclick="openValuePickerFor('${comp.id}')" title="点击修改"><span class="ico">🔀</span>${esc(comp.selectedCode)}</span>`;
+          const actions = isLocked() ? '' : `
+            <div class="row-actions">
+              <button class="btn-icon" onclick="openValuePickerFor('${comp.id}')" title="编辑">✎</button>
+              <button class="btn-icon danger" onclick="restoreOne('${comp.id}')" title="恢复默认">↺</button>
+            </div>`;
+          return `
+            <tr>
+              <td class="id-cell">${comp.id}</td>
+              <td>${esc(comp.name)}</td>
+              <td><span class="cat-pill">${esc(comp.category)}</span></td>
+              <td class="code-mono">${esc(comp.code)}</td>
+              <td>${pill}</td>
+              <td style="text-align:right">${actions}</td>
+            </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+function render() {
+  renderViewMenuConfigs();
+  renderConfigList();
+  renderDeviceTree();
+  renderHeader();
+  renderBoard();
+  renderDiff();
+}
+
+// ============================================================
+// 交互
+// ============================================================
+function switchConfig(id) {
+  currentConfigId = id;
+  const url = new URL(location.href);
+  url.searchParams.set('cfg', id);
+  history.replaceState(null, '', url);
+  render();
+}
+
+function onBoardClick(compId, e) {
+  if (isLocked()) { toast('默认配置不可编辑 · 请先复制一份'); return; }
+  openValuePickerFor(compId);
+}
+// 恢复单行到默认(同时清掉 unplaced 和 codeOverride)
+function restoreOne(id) {
+  Store.setStatus(currentConfigId, id, 'placed');
+  Store.clearCodeOverride(currentConfigId, id);
+  flashSave();
+}
+
+function clearAllDiff() {
+  if (isLocked()) return;
+  const cnt = Store.countDiff(currentConfigId);
+  if (cnt === 0) return;
+  if (!confirm(`清空本配置的 ${cnt} 处差异?`)) return;
+  Store.getDiffUnplaced(currentConfigId).forEach(c => Store.setStatus(currentConfigId, c.id, 'placed'));
+  Store.getDiffCodeOverrides(currentConfigId).forEach(c => Store.clearCodeOverride(currentConfigId, c.id));
+  flashSave();
+}
+
+function copyCurrent() {
+  const base = currentCfg();
+  const name = prompt('新配置名称', base.name + ' · 副本');
+  if (!name) return;
+  const id = Store.createConfig({ name, description: base.description, baseConfigId: base.id });
+  switchConfig(id);
+}
+
+function deleteCurrent() {
+  if (isLocked()) return;
+  const cfg = currentCfg();
+  if (!confirm(`删除配置 "${cfg.name}"?`)) return;
+  Store.deleteConfig(cfg.id);
+  currentConfigId = 'default';
+  render();
+}
+
+function openNewConfig() {
+  const base = document.getElementById('newBase');
+  base.innerHTML = Store.configurations.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  base.value = currentConfigId;
+  document.getElementById('newName').value = '';
+  document.getElementById('newDesc').value = '';
+  openModal('maskNew');
+  setTimeout(() => document.getElementById('newName').focus(), 50);
+}
+function confirmNewConfig() {
+  const name = document.getElementById('newName').value.trim();
+  if (!name) { alert('请输入名称'); return; }
+  const desc = document.getElementById('newDesc').value.trim();
+  const baseConfigId = document.getElementById('newBase').value;
+  const id = Store.createConfig({ name, description: desc, baseConfigId });
+  closeModal('maskNew');
+  switchConfig(id);
+}
+
+function openRename(id) {
+  renamingId = id;
+  const cfg = Store.configurations.find(c => c.id === id);
+  document.getElementById('rnName').value = cfg.name;
+  document.getElementById('rnDesc').value = cfg.description || '';
+  openModal('maskRename');
+}
+function confirmRename() {
+  const name = document.getElementById('rnName').value.trim();
+  if (!name) { alert('名称不能为空'); return; }
+  Store.updateConfig(renamingId, { name, description: document.getElementById('rnDesc').value.trim() });
+  closeModal('maskRename');
+  flashSave();
+}
+
+// ============================================================
+// 统一值选择器(两步:选位号 → 选值)
+// 值可以是: 默认(上件 默认编码) / 不上件 / 任一替代编码
+// ============================================================
+let pickEditingId = null;
+
+function openValuePicker() {
+  if (isLocked()) return;
+  pickEditingId = null;
+  const catSel = document.getElementById('pickCategory');
+  const cats = [...new Set(Store.components.map(c => c.category))];
+  catSel.innerHTML = `<option value="">全部类别</option>` + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  catSel.value = '';
+  document.getElementById('pickSearchInput').value = '';
+  document.getElementById('pickTitle').textContent = '添加差异 · 选位号';
+  showPickStep1();
+  renderPickStep1();
+  openModal('maskPick');
+  setTimeout(() => document.getElementById('pickSearchInput').focus(), 50);
+}
+
+function openValuePickerFor(compId) {
+  if (isLocked()) return;
+  pickEditingId = compId;
+  document.getElementById('pickTitle').textContent = '设置本配置值 · ' + compId;
+  showPickStep2(compId);
+  openModal('maskPick');
+}
+
+function showPickStep1() {
+  document.getElementById('pickStep1').style.display = '';
+  document.getElementById('pickStep2').style.display = 'none';
+  document.getElementById('pickBackBtn').style.display = 'none';
+}
+function showPickStep2(compId) {
+  pickEditingId = compId;
+  document.getElementById('pickStep1').style.display = 'none';
+  document.getElementById('pickStep2').style.display = '';
+  document.getElementById('pickBackBtn').style.display = '';
+  renderPickStep2();
+}
+function pickBackToStep1() {
+  pickEditingId = null;
+  document.getElementById('pickTitle').textContent = '添加差异 · 选位号';
+  showPickStep1();
+  renderPickStep1();
+}
+
+function renderPickStep1() {
+  const q = document.getElementById('pickSearchInput').value.trim().toLowerCase();
+  const cat = document.getElementById('pickCategory').value;
+  const list = Store.components.filter(c => {
+    if (cat && c.category !== cat) return false;
+    if (!q) return true;
+    return (c.id + ' ' + c.name + ' ' + c.code + ' ' + c.category).toLowerCase().includes(q);
+  });
+  document.getElementById('pickSummary').textContent = `共 ${list.length} 个位号匹配 · 点击选择`;
+
+  if (list.length === 0) {
+    document.getElementById('pickList').innerHTML =
+      '<div style="padding:30px; text-align:center; color:var(--muted)">没有匹配的位号</div>';
+    return;
+  }
+
+  document.getElementById('pickList').innerHTML = list.map(c => {
+    const st = Store.getStatus(currentConfigId, c.id);
+    const effCode = Store.getEffectiveCode(currentConfigId, c.id);
+    let badge = '';
+    if (st === 'unplaced') badge = '<span style="color:var(--unplaced); font-size:11px; margin-left:6px">· 当前 不上件</span>';
+    else if (effCode !== c.code) badge = `<span style="color:var(--warn); font-size:11px; margin-left:6px">· 当前 ${esc(effCode)}</span>`;
+    return `
+      <div class="row" onclick="showPickStep2('${c.id}')" style="cursor:pointer">
+        <div style="flex:1;min-width:0">
+          <span class="id">${c.id}</span> · ${esc(c.name)}${badge}
+          <div class="sub">${esc(c.category)} · 默认编码 ${esc(c.code)}</div>
+        </div>
+        <span style="color:var(--muted); font-size:16px">›</span>
+      </div>`;
+  }).join('');
+}
+
+function renderPickStep2() {
+  const c = Store.components.find(x => x.id === pickEditingId);
+  if (!c) return;
+  document.getElementById('pickStep2Id').textContent = c.id;
+  document.getElementById('pickStep2Name').textContent = c.name + ' · ' + c.category;
+
+  const st = Store.getStatus(currentConfigId, c.id);
+  const effCode = Store.getEffectiveCode(currentConfigId, c.id);
+  const isDefault = st === 'placed' && effCode === c.code;
+  const isUnplaced = st === 'unplaced';
+  const isOverridden = st === 'placed' && effCode !== c.code;
+
+  // 快捷按钮:默认(上件) / 不上件
+  const quickOps = document.getElementById('pickQuickOps');
+  quickOps.innerHTML = `
+    <div class="code-opt${isDefault ? ' current' : ' default'}" style="flex:1" onclick="pickValue('${c.id}', 'default', '${esc(c.code)}')">
+      <div class="radio"></div>
+      <div class="body">
+        <div><span class="code-name">${esc(c.code)}</span><span class="code-tag def">默认</span>${isDefault ? '<span style="margin-left:8px; font-size:11px; color:var(--warn); font-weight:600">· 当前</span>' : ''}</div>
+        <div class="desc">默认编码 · 上件</div>
+      </div>
+    </div>
+    <div class="code-opt${isUnplaced ? ' current' : ''}" style="flex:1" onclick="pickValue('${c.id}', 'unplaced', null)">
+      <div class="radio"></div>
+      <div class="body">
+        <div><span class="code-name" style="color:var(--unplaced)">❌ 不上件</span>${isUnplaced ? '<span style="margin-left:8px; font-size:11px; color:var(--warn); font-weight:600">· 当前</span>' : ''}</div>
+        <div class="desc">本配置不上件</div>
+      </div>
+    </div>`;
+
+  // 替代编码输入区
+  const codeInput = document.getElementById('pickCodeInput');
+  const hintEl = document.getElementById('pickCodeHint');
+  if (isOverridden) {
+    codeInput.value = effCode;
+    hintEl.innerHTML = `当前已设为替代编码 <b style="color:var(--text)">${esc(effCode)}</b>`;
+  } else {
+    codeInput.value = '';
+    hintEl.textContent = '手动输入编码，应用后将替代默认编码';
+  }
+}
+
+// kind = 'default' | 'unplaced' | 'alt'
+function pickValue(compId, kind, code) {
+  if (kind === 'default') {
+    Store.setStatus(currentConfigId, compId, 'placed');
+    Store.clearCodeOverride(currentConfigId, compId);
+  } else if (kind === 'unplaced') {
+    Store.clearCodeOverride(currentConfigId, compId);
+    Store.setStatus(currentConfigId, compId, 'unplaced');
+  } else if (kind === 'alt') {
+    Store.setStatus(currentConfigId, compId, 'placed');
+    Store.setCodeOverride(currentConfigId, compId, code);
+  }
+  closeModal('maskPick');
+  flashSave();
+}
+
+function pickApplyCode() {
+  if (!pickEditingId) return;
+  const code = document.getElementById('pickCodeInput').value.trim();
+  if (!code) { alert('请输入替代编码'); return; }
+  const c = Store.components.find(x => x.id === pickEditingId);
+  if (c && code === c.code) {
+    // 输入的就是默认编码,等同于恢复默认
+    pickValue(pickEditingId, 'default', code);
+    return;
+  }
+  pickValue(pickEditingId, 'alt', code);
+}
+
+// 回车确认替代编码
+document.getElementById('pickCodeInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') { e.preventDefault(); pickApplyCode(); }
+});
+
+function showConfigMenu(e, id) {
+  e.stopPropagation(); e.preventDefault();
+  const menu = document.getElementById('ctxMenu');
+  menu.innerHTML = `
+    <div class="item" onclick="openRename('${id}');hideCtx()">✎ 重命名</div>
+    <div class="item" onclick="duplicate('${id}');hideCtx()">⎘ 复制</div>
+    <div class="divider"></div>
+    <div class="item danger" onclick="deleteCfg('${id}');hideCtx()">🗑 删除</div>
+  `;
+  const rect = e.target.getBoundingClientRect();
+  menu.style.left = rect.left + 'px';
+  menu.style.top = (rect.bottom + 4) + 'px';
+  menu.classList.add('show');
+}
+function hideCtx() { document.getElementById('ctxMenu').classList.remove('show'); }
+function duplicate(id) {
+  const base = Store.configurations.find(c => c.id === id);
+  const newId = Store.createConfig({ name: base.name + ' · 副本', description: base.description, baseConfigId: id });
+  switchConfig(newId);
+}
+function deleteCfg(id) {
+  const cfg = Store.configurations.find(c => c.id === id);
+  if (!confirm(`删除 "${cfg.name}"?`)) return;
+  Store.deleteConfig(id);
+  if (currentConfigId === id) currentConfigId = 'default';
+  render();
+}
+
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function esc(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+let saveTimer = null;
+function flashSave() {
+  const el = document.getElementById('autoSave');
+  el.textContent = '✓ 已自动保存 · ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { el.textContent = ''; }, 2500);
+}
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#0F172A;color:white;padding:10px 20px;border-radius:6px;z-index:999;font-size:13px';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2000);
+}
+
+Store.subscribe(render);
+render();
+</script>
+</body>
+</html>

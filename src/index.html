@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>HScope 配置管理原型 · v1</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0; font-family: -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+  background: linear-gradient(135deg, #F8FAFC 0%, #E0E7FF 100%);
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  color: #0F172A;
+}
+.wrap { max-width: 920px; padding: 40px; }
+h1 { font-size: 28px; margin: 0 0 8px; }
+.sub { color: #64748B; margin-bottom: 36px; font-size: 15px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.card {
+  background: white; border-radius: 12px; padding: 28px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.04); text-decoration: none; color: inherit;
+  border: 1px solid #E2E8F0; transition: all 0.15s;
+}
+.card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.08); border-color: #2563EB; }
+.icon { font-size: 32px; margin-bottom: 12px; }
+.card h2 { font-size: 18px; margin: 0 0 6px; }
+.role { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 600; margin-bottom: 10px; }
+.role.producer { background: #DBEAFE; color: #1D4ED8; }
+.role.consumer { background: #D1FAE5; color: #047857; }
+.desc { color: #64748B; font-size: 13px; line-height: 1.6; }
+.hint { margin-top: 36px; padding: 16px; background: #FEF3C7; border-radius: 8px; font-size: 13px; color: #92400E; border: 1px solid #FDE68A; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>HScope 单板配置管理 · v1 原型</h1>
+  <div class="sub">按"生产者 / 消费者"分层的页面结构演示</div>
+
+  <div class="cards">
+    <a class="card" href="board-config.html">
+      <div class="icon">🔧</div>
+      <div class="role producer">生产者 · 硬件工程师</div>
+      <h2>单板配置管理</h2>
+      <div class="desc">
+        创建/编辑/删除配置<br>
+        通过 3D 点选或搜索,把器件标记为"不上件"<br>
+        只展示差异集,不展示全量器件表
+      </div>
+    </a>
+
+    <a class="card" href="thermal-book.html">
+      <div class="icon">📖</div>
+      <div class="role consumer">消费者 · 热工程师</div>
+      <h2>热设计说明书</h2>
+      <div class="desc">
+        顶部切换配置,按配置过滤展示热参数<br>
+        全量器件表只读,unplaced 行灰化<br>
+        按当前配置导出
+      </div>
+    </a>
+  </div>
+
+  <div class="hint">
+    💾 本原型使用 localStorage 保存配置数据,刷新后保留。清除浏览器数据即可重置。
+  </div>
+</div>
+</body>
+</html>

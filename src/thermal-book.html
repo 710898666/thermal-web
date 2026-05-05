@@ -1,0 +1,2429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>热设计说明书 · HScope</title>
+<style>
+/* ===== TOKENS ===== */
+:root {
+  --blue:        #1565c0;
+  --blue-light:  #1976d2;
+  --blue-dim:    #e8f0fb;
+  --blue-border: #90caf9;
+  --placed:      #2e7d32;
+  --placed-bg:   #e8f5e9;
+  --unplaced:    #c62828;
+  --unplaced-bg: #fce8e8;
+  --override:    #6a1b9a;
+  --override-bg: #f3e5f5;
+  --warn:        #e65100;
+  --warn-bg:     #fff3e0;
+
+  /* surface */
+  --bg:          #f4f1ea;      /* warm off-white */
+  --panel:       #faf8f4;
+  --panel-2:     #f0ede6;
+  --border:      #d6d1c8;
+  --border-strong: #b8b3aa;
+  --text:        #1a1814;
+  --text-2:      #4a4640;
+  --text-3:      #7a756e;
+
+  /* nav */
+  --nav-bg:      #f2efe8;
+  --nav-hover:   #e8e4dc;
+  --nav-active:  #dbe8fc;
+
+  /* table */
+  --tbl-head:    #dedad2;
+  --tbl-row:     #ede9df;
+  --tbl-row-alt: #e8e4da;
+  --tbl-border:  #c8c4bc;
+
+  /* sidebar width */
+  --sidebar-w: 228px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  overflow: hidden;
+  height: 100vh;
+}
+
+/* ===== SCROLLBARS ===== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
+
+/* ===== MENUBAR ===== */
+.menubar {
+  height: 28px;
+  background: #1a1814;
+  border-bottom: 1px solid #333;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  user-select: none;
+  font-size: 12px;
+  color: #d0ccc6;
+  flex-shrink: 0;
+}
+.menubar .app-logo {
+  font-weight: 700;
+  color: #f5a623;
+  letter-spacing: -0.5px;
+  padding: 0 10px 0 4px;
+  font-size: 13px;
+}
+.menu { position: relative; }
+.menu-title {
+  padding: 4px 9px;
+  cursor: default;
+  border-radius: 3px;
+  color: #c8c4be;
+  transition: background 0.1s;
+}
+.menu.open .menu-title,
+.menu-title:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.menu-dropdown {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  min-width: 240px;
+  background: #252220;
+  border: 1px solid #444;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+  border-radius: 5px;
+  padding: 4px 0;
+  z-index: 300;
+  display: none;
+}
+.menu.open .menu-dropdown { display: block; }
+.menu-item {
+  padding: 5px 14px 5px 28px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c8c4be;
+  position: relative;
+  font-size: 12px;
+}
+.menu-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.menu-item.disabled { color: #665e58; cursor: default; }
+.menu-item.disabled:hover { background: transparent; color: #665e58; }
+.menu-item .check { position: absolute; left: 10px; font-size: 10px; color: #f5a623; }
+.menu-item .label { flex: 1; }
+.menu-item .shortcut { color: #665e58; font-size: 11px; }
+.menu-item .arrow { color: #665e58; font-size: 10px; }
+.menu-divider { height: 1px; background: #333; margin: 3px 0; }
+.menu-sub { position: relative; }
+.menu-sub .submenu {
+  position: absolute; top: -5px; left: 100%;
+  min-width: 200px; background: #252220;
+  border: 1px solid #444; border-radius: 5px;
+  padding: 4px 0; display: none;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+}
+.menu-sub:hover .submenu { display: block; }
+.menubar-sep { width: 1px; height: 14px; background: #444; margin: 0 6px; }
+.menubar-fill { flex: 1; }
+.menubar-right {
+  display: flex; align-items: center; gap: 12px;
+  padding-right: 8px; color: #665e58; font-size: 11.5px;
+}
+.menubar-right .bc-board { color: #a09890; font-weight: 500; }
+.user-chip {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: linear-gradient(135deg, #1976d2, #7b1fa2);
+  color: white; display: inline-flex; align-items: center;
+  justify-content: center; font-size: 9px; font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* ===== SHELL ===== */
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  height: calc(100vh - 28px);
+  overflow: hidden;
+}
+
+/* ===== SIDENAV ===== */
+.sidenav {
+  background: var(--nav-bg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+.sidenav-head {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  flex-shrink: 0;
+}
+.sidenav-head .bname { font-weight: 700; font-size: 13px; color: var(--text); }
+.sidenav-head .bsub { color: var(--text-3); font-size: 10.5px; margin-top: 2px; }
+
+.section-label {
+  padding: 8px 12px 3px;
+  font-size: 10px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-weight: 700;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 12px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  text-decoration: none;
+  transition: background 0.1s;
+}
+.nav-item:hover { background: var(--nav-hover); }
+.nav-item.active {
+  background: var(--nav-active);
+  color: var(--blue);
+  font-weight: 600;
+  border-left-color: var(--blue);
+}
+.nav-item.muted { color: var(--text-3); }
+.nav-item .ico { width: 15px; text-align: center; font-size: 12px; flex-shrink: 0; }
+
+.nav-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+/* Device tree */
+.device-tree {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 8px;
+  min-height: 0;
+}
+.cat-header {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 12px;
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cat-header:hover { background: var(--nav-hover); }
+.cat-caret { font-size: 9px; color: var(--text-3); width: 10px; flex-shrink: 0; transition: transform 0.15s; }
+.cat-header.collapsed .cat-caret { transform: rotate(-90deg); }
+.cat-header.collapsed + .cat-items { display: none; }
+.cat-cnt { margin-left: auto; color: var(--text-3); font-size: 10.5px; }
+.tree-item {
+  padding: 3px 12px 3px 28px;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: var(--text-3);
+  display: flex; align-items: center; gap: 5px;
+  border-left: 2px solid transparent;
+  transition: background 0.1s;
+}
+.tree-item:hover { background: var(--nav-hover); color: var(--text); }
+.tree-item.focused { background: var(--nav-active); color: var(--blue); border-left-color: var(--blue); }
+.tree-item.unplaced { color: #c0bab4; text-decoration: line-through; }
+.tree-item .tid { font-family: ui-monospace, monospace; font-weight: 700; min-width: 26px; font-size: 11px; }
+
+/* ===== MAIN ===== */
+.main { display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+/* ===== TOOLBAR ===== */
+.view-toolbar {
+  height: 42px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.vt-title { font-weight: 700; font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+.vt-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
+.vt-fill { flex: 1; }
+
+/* Config switcher */
+.cfg-switcher { position: relative; }
+.cfg-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--text);
+  transition: background 0.1s;
+}
+.cfg-btn:hover { background: var(--nav-hover); }
+.cfg-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
+.cfg-caret { color: var(--text-3); font-size: 9px; }
+.cfg-btn.non-default { background: var(--blue-dim); border-color: var(--blue-border); }
+.cfg-btn.non-default .cfg-label { color: var(--blue); font-weight: 600; }
+.cfg-btn.non-default .cfg-dot { background: var(--warn); }
+.cfg-diff-hint { font-size: 11.5px; color: var(--warn); font-weight: 600; }
+
+.cfg-dropdown {
+  position: absolute; top: calc(100% + 5px); left: 0;
+  width: 340px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  z-index: 100; display: none; overflow: hidden;
+}
+.cfg-dropdown.show { display: block; }
+.cfg-dd-header {
+  padding: 8px 12px 5px;
+  font-size: 10.5px; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;
+  border-bottom: 1px solid var(--border);
+}
+.cfg-dd-item {
+  padding: 9px 12px;
+  cursor: pointer;
+  display: flex; align-items: flex-start; gap: 9px;
+  border-bottom: 1px solid var(--panel-2);
+  transition: background 0.1s;
+}
+.cfg-dd-item:hover { background: var(--panel-2); }
+.cfg-dd-item.current { background: var(--blue-dim); }
+.cfg-radio {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  margin-top: 2px; flex-shrink: 0;
+}
+.cfg-dd-item.current .cfg-radio {
+  border-color: var(--blue);
+  background: radial-gradient(circle, var(--blue) 38%, white 43%);
+}
+.cfg-dd-item .cfg-body { flex: 1; min-width: 0; }
+.cfg-dd-item .cfg-name { font-weight: 600; font-size: 12.5px; display: flex; align-items: center; gap: 5px; }
+.cfg-dd-item .cfg-lock { color: var(--text-3); font-size: 10px; }
+.cfg-dd-item .cfg-desc { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+.diff-badge {
+  font-size: 10px; padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--warn-bg); color: var(--warn);
+  font-weight: 700; border: 1px solid #ffcc80;
+}
+.diff-badge.zero { background: var(--placed-bg); color: var(--placed); border-color: #a5d6a7; }
+.cfg-dd-footer {
+  padding: 8px 12px;
+  background: var(--panel-2);
+  display: flex; justify-content: space-between;
+  border-top: 1px solid var(--border);
+}
+.cfg-dd-footer a {
+  color: var(--blue); text-decoration: none;
+  font-size: 12px; display: inline-flex; align-items: center; gap: 4px;
+}
+.cfg-dd-footer a:hover { text-decoration: underline; }
+.cfg-dd-footer a.muted { color: var(--text-3); }
+
+/* toolbar buttons */
+.vt-btn {
+  padding: 4px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-3);
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: all 0.1s;
+}
+.vt-btn:hover { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+.vt-btn.active { background: var(--warn-bg); color: var(--warn); border-color: #ffcc80; }
+.vt-btn.active:hover { background: #fde68a; }
+
+/* ===== OVERVIEW PANEL ===== */
+.overview-panel {
+  background: #fffbeb;
+  border-bottom: 2px solid #fde68a;
+  display: none; padding: 10px 12px 12px;
+  max-height: 280px; overflow: auto;
+  flex-shrink: 0;
+}
+.overview-panel.show { display: block; }
+.overview-panel .ov-head {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+}
+.overview-panel .ov-title { font-size: 12.5px; font-weight: 700; color: #92400e; }
+.overview-panel .ov-sub { font-size: 11px; color: #92400e; opacity: 0.8; }
+.overview-panel .ov-close {
+  margin-left: auto; cursor: pointer; color: var(--text-3);
+  font-size: 13px; padding: 2px 7px; border-radius: 3px;
+}
+.overview-panel .ov-close:hover { background: #fde68a; }
+.overview-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.overview-table th, .overview-table td {
+  padding: 4px 9px; border: 1px solid #fde68a; text-align: left; white-space: nowrap;
+}
+.overview-table th {
+  background: #fef3c7; color: #92400e; font-weight: 700;
+  font-size: 10.5px; position: sticky; top: 0;
+}
+.overview-table th.cur { background: #fde68a; }
+.overview-table td.cur { background: #fefbe8; }
+.overview-table .ov-comp { font-family: ui-monospace, monospace; font-weight: 700; background: #fef3c7; color: #92400e; }
+.overview-table .ov-code { font-family: ui-monospace, monospace; font-size: 11px; }
+.overview-table td.def { color: var(--text-3); }
+.overview-table td.alt { color: var(--warn); font-weight: 600; }
+.overview-table td.alt.cur { background: #fde68a; color: #92400e; }
+.overview-table td.unp { color: var(--unplaced); background: #fce8e8; }
+.overview-table td.unp .ov-code { text-decoration: line-through; }
+
+/* ===== MAIN BODY ===== */
+.main-body { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+
+/* ===== CONTENT AREA ===== */
+.content {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 48% 52%;
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* 3D view */
+.content-3d {
+  position: relative;
+  background: #08182e;
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.board-svg { max-width: 100%; max-height: 100%; display: block; }
+.board-badge {
+  position: absolute; left: 14px; top: 10px;
+  background: rgba(8,24,46,0.85);
+  color: #a0b8d8;
+  padding: 5px 10px; border-radius: 4px;
+  font-size: 11.5px;
+  border: 1px solid rgba(255,255,255,0.1);
+  backdrop-filter: blur(4px);
+}
+.board-badge .bb-name { color: #e2eeff; font-weight: 600; }
+.board-badge .bb-sep { color: #334; margin: 0 6px; }
+
+/* table area */
+.content-table {
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  min-height: 0;
+}
+.content-table.hidden { display: none; }
+
+.tbl-header {
+  padding: 5px 12px;
+  display: flex; align-items: center; gap: 10px;
+  border-bottom: 2px solid var(--tbl-border);
+  background: var(--tbl-head);
+  flex-shrink: 0;
+}
+.tbl-header .th-title { font-weight: 700; font-size: 13px; }
+.tbl-header .th-summary { color: var(--text-3); font-size: 11.5px; flex: 1; }
+.tbl-header .th-legend {
+  font-size: 11px; color: var(--text-3);
+  display: flex; align-items: center; gap: 12px;
+}
+.lg-item { display: flex; align-items: center; gap: 4px; }
+.lg-dot {
+  width: 8px; height: 8px; border-radius: 2px;
+  background: var(--placed-bg); border: 1px solid #a5d6a7;
+}
+.lg-dot.alt { background: var(--override-bg); border-color: #ce93d8; }
+.lg-dot.off { background: var(--warn-bg); border-color: #ffcc80; }
+
+.tbl-wrap { flex: 1; overflow: auto; }
+
+/* code table */
+.code-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.code-table th {
+  text-align: left; padding: 5px 10px;
+  background: var(--tbl-head);
+  font-weight: 700; color: var(--text-2); font-size: 11px;
+  position: sticky; top: 0; z-index: 1;
+  border-bottom: 2px solid var(--tbl-border);
+  white-space: nowrap;
+}
+.code-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--tbl-border);
+  vertical-align: middle;
+  background: var(--tbl-row);
+}
+.code-table tr.clickable { cursor: pointer; }
+.code-table tr.clickable:hover td { background: var(--tbl-row-alt); }
+.code-table tr.row-active td { background: #d8eaff !important; }
+
+/* unplaced rows */
+.code-table tr.row-unplaced td {
+  background: #f5f3ee;
+  color: #bbb;
+}
+.code-table tr.row-unplaced:hover td { background: #eee9e1; }
+.code-table tr.row-unplaced .code-name { text-decoration: line-through; color: #bbb; }
+
+/* subrows */
+.subrow td {
+  background: #f0ece4 !important;
+  border-bottom: 1px solid #e4e0d8;
+  padding: 3px 10px;
+}
+.subrow:hover td { background: #e9e5dc !important; }
+
+/* code cell */
+.code-cell { display: flex; align-items: flex-start; gap: 5px; }
+.code-expand { color: var(--text-3); font-size: 10px; margin-top: 3px; cursor: pointer; width: 12px; flex-shrink: 0; }
+.code-expand:hover { color: var(--text); }
+.code-name { font-family: ui-monospace, monospace; font-weight: 700; font-size: 12px; color: var(--text); }
+
+/* tags */
+.tag {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 6px; font-size: 10px; border-radius: 2px;
+  font-weight: 600; line-height: 1.6; white-space: nowrap;
+}
+.tag-placed  { background: var(--placed-bg); color: var(--placed); border: 1px solid #a5d6a7; }
+.tag-unplaced{ background: var(--unplaced-bg); color: var(--unplaced); border: 1px solid #ef9a9a; }
+.tag-override{ background: var(--override-bg); color: var(--override); border: 1px solid #ce93d8; }
+.tag-norm    { background: var(--blue-dim); color: var(--blue); border: 1px solid var(--blue-border); }
+
+/* refdes chips */
+.refdes-list { display: flex; flex-wrap: wrap; gap: 3px; }
+.refdes-chip {
+  display: inline-flex; align-items: center;
+  padding: 1px 7px; border-radius: 8px;
+  font-family: ui-monospace, monospace; font-size: 11px;
+  cursor: pointer;
+  background: #f0ece4; color: var(--text-2); border: 1px solid var(--border);
+  transition: all 0.1s;
+}
+.refdes-chip:hover { background: var(--blue-dim); color: var(--blue); border-color: var(--blue-border); }
+.refdes-chip.overridden { background: var(--warn-bg); color: var(--warn); border-color: #ffcc80; }
+.refdes-chip.unplaced { background: transparent; color: #c0bab4; text-decoration: line-through; border: 1px dashed #d0ccc4; }
+.refdes-chip.more { color: var(--text-3); font-family: inherit; font-size: 11px; }
+
+/* numeric */
+.code-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.power-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.power-cell .pw-typ { color: var(--text-3); font-size: 10.5px; font-family: ui-monospace, monospace; }
+.power-cell .pw-max { font-weight: 700; font-size: 12px; font-family: ui-monospace, monospace; color: var(--text); }
+
+/* scenario pills */
+.scenario-pill-list { display: flex; flex-wrap: wrap; gap: 3px; }
+.scenario-pill {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 7px;
+  background: var(--blue-dim); color: var(--blue);
+  border-radius: 10px; font-size: 10.5px;
+  border: 1px solid var(--blue-border);
+}
+.scenario-pill .sp-name { font-weight: 600; }
+.scenario-pill .sp-val { font-family: ui-monospace, monospace; opacity: 0.8; }
+.scenario-pill.empty { background: transparent; color: var(--text-3); border: 1px dashed var(--border); }
+
+/* op buttons */
+.op-btn {
+  padding: 2px 7px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--text-3);
+  transition: all 0.1s;
+}
+.op-btn:hover { background: var(--panel-2); color: var(--text); }
+.op-btn.primary { color: var(--blue); border-color: var(--blue-border); }
+.op-btn.primary:hover { background: var(--blue-dim); }
+.op-btn.danger:hover { background: var(--unplaced-bg); color: var(--unplaced); border-color: #ef9a9a; }
+
+/* ===== DRAWER ===== */
+.drawer {
+  width: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #fff;
+  border-left: none;
+  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+}
+.drawer.show { width: 310px; border-left: 2px solid var(--blue); }
+
+.drawer-head {
+  padding: 11px 13px 10px;
+  background: #16213a;
+  flex-shrink: 0;
+  border-bottom: 1px solid #243050;
+}
+.dr-head-row1 { display: flex; align-items: center; gap: 7px; }
+.dr-comp-ref {
+  font-family: ui-monospace, monospace;
+  font-size: 14px; font-weight: 700; color: #7eb8f7;
+}
+.dr-cfg-badge {
+  background: #1565c0; color: #fff;
+  padding: 1px 6px; font-size: 9.5px; font-weight: 700;
+  border-radius: 2px;
+}
+.dr-close {
+  margin-left: auto; cursor: pointer;
+  color: #6a7a94; font-size: 12px;
+  padding: 2px 5px; border-radius: 3px;
+}
+.dr-close:hover { background: #243050; color: #fff; }
+.dr-sub {
+  display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+  margin-top: 7px; font-size: 10px; color: #6a7a94;
+}
+.dr-code-mono { color: #7eb8f7; font-family: ui-monospace, monospace; font-weight: 600; }
+.dr-pkg-badge {
+  background: #232d40; color: #8a9ab8;
+  padding: 1px 7px; border-radius: 2px; font-size: 10px;
+  border: 1px solid #2d3a52;
+}
+.dr-dim { color: #5a6a84; font-size: 10px; }
+
+.drawer-body { flex: 1; overflow-y: auto; padding: 12px 13px 0; }
+
+/* basic section */
+.dr-section { margin-bottom: 14px; }
+.dr-section-title {
+  font-size: 10.5px; color: var(--text-3); text-transform: uppercase;
+  letter-spacing: 0.5px; font-weight: 700; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.dr-section-title .pdf-btn {
+  margin-left: auto; padding: 2px 8px; font-size: 10.5px;
+  background: #fff; border: 1px solid var(--border);
+  border-radius: 3px; cursor: pointer; color: var(--text-3);
+}
+.dr-section-title .pdf-btn:hover { background: var(--panel-2); border-color: var(--border-strong); }
+.dr-hint {
+  font-size: 11px; color: var(--text-3); margin-bottom: 9px;
+  line-height: 1.6; border-left: 2px solid var(--blue); padding-left: 7px;
+}
+.dr-hint.thermal { border-left-color: var(--override); }
+.dr-hint.temp { border-left-color: var(--placed); }
+.dr-hint.pm { border-left-color: var(--warn); }
+
+.dr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; }
+.dr-field { display: flex; flex-direction: column; gap: 2px; }
+.dr-field.full { grid-column: 1 / -1; }
+.dr-field label { font-size: 10.5px; color: var(--text-3); font-weight: 500; }
+.dr-field .val {
+  font-size: 12.5px; color: var(--text);
+  font-family: ui-monospace, monospace;
+}
+.dr-ref-val {
+  font-family: ui-monospace, monospace; font-weight: 700;
+  background: var(--panel-2); padding: 3px 7px;
+  border-radius: 3px; font-size: 12px; color: var(--text);
+  display: inline-block;
+}
+.dr-field input, .dr-field textarea, .dr-field select {
+  font: inherit;
+  padding: 4px 7px;
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  transition: border-color 0.1s;
+}
+.dr-field input:focus, .dr-field textarea:focus, .dr-field select:focus {
+  border-color: var(--blue); outline: none;
+}
+.dr-field textarea { font-family: inherit; min-height: 48px; resize: vertical; }
+
+.dr-collapse-toggle {
+  margin-top: 6px; cursor: pointer; color: var(--text-3);
+  font-size: 11px; display: flex; align-items: center; gap: 4px;
+}
+.dr-collapse-toggle:hover { color: var(--text); }
+.dr-caret { font-size: 9px; transition: transform 0.15s; }
+.dr-collapse-toggle.collapsed .dr-caret { transform: rotate(-90deg); }
+.dr-collapse-content { margin-top: 6px; }
+.dr-collapse-content.hidden { display: none; }
+
+/* divider */
+.dr-divider { height: 1px; background: var(--border); margin: 4px 0 12px; }
+
+/* tabs */
+.dr-tabs {
+  display: flex;
+  border-bottom: 1.5px solid var(--border);
+  background: var(--panel-2);
+  margin: 0 -13px 12px;
+  padding: 0 13px;
+}
+.dr-tab {
+  flex: 1; padding: 6px 4px; text-align: center;
+  font-size: 11px; cursor: pointer; font-weight: 400;
+  color: var(--text-3); border-bottom: 2px solid transparent;
+  background: transparent; transition: all 0.12s;
+}
+.dr-tab:hover { background: var(--nav-hover); }
+.dr-tab.active { font-weight: 700; color: var(--blue); border-bottom-color: var(--blue); background: #fff; }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* thermal section visibility */
+.dr-thermal-section { display: none; }
+.dr-thermal-section.show { display: block; }
+
+/* scenario rows */
+.scenario-list { display: flex; flex-direction: column; gap: 0; }
+.scenario-row-head {
+  display: grid; grid-template-columns: 1fr 58px 58px 24px;
+  gap: 5px; align-items: center;
+  padding: 3px 7px;
+  font-size: 10px; color: var(--text-3); text-transform: uppercase;
+  font-weight: 700; letter-spacing: 0.4px;
+  border-bottom: 1px solid var(--border);
+}
+.scenario-row {
+  display: grid; grid-template-columns: 1fr 58px 58px 24px;
+  gap: 5px; align-items: center;
+  padding: 4px 7px; background: var(--panel);
+  border-bottom: 1px solid var(--panel-2);
+}
+.scenario-row:hover { background: var(--panel-2); }
+.scenario-row input {
+  font: inherit; padding: 3px 5px;
+  border: 1px solid transparent; border-radius: 2px;
+  background: transparent;
+  color: var(--text); font-size: 12px;
+}
+.scenario-row input:hover { border-color: var(--border); background: #fff; }
+.scenario-row input:focus { border-color: var(--blue); background: #fff; outline: none; }
+.scenario-row .num-input { font-family: ui-monospace, monospace; text-align: right; }
+.scenario-del { cursor: pointer; color: var(--text-3); text-align: center; padding: 3px; border-radius: 2px; font-size: 11px; }
+.scenario-del:hover { background: var(--unplaced-bg); color: var(--unplaced); }
+.add-scenario {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 6px; font-size: 10.5px;
+  color: var(--blue); cursor: pointer;
+  border-radius: 3px;
+}
+.add-scenario:hover { background: var(--blue-dim); }
+.scenario-empty {
+  padding: 10px 7px; text-align: center;
+  color: var(--text-3); font-size: 11.5px;
+  background: var(--panel-2); border-radius: 3px;
+}
+
+/* board-level context (multi-component) */
+.dr-board-hint {
+  display: none; /* hidden when count=1 */
+  margin-top: 5px; padding: 4px 7px;
+  font-size: 10.5px; color: var(--text-3);
+  background: var(--panel-2); border-radius: 3px;
+  font-family: ui-monospace, monospace;
+  border-left: 2px solid var(--border-strong);
+}
+.dr-board-hint.show { display: block; }
+.dr-board-hint .bh-label {
+  font-family: inherit; font-weight: 600; color: var(--text-2);
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px;
+}
+.dr-board-hint .bh-val { font-weight: 700; color: var(--text); }
+.dr-count-badge {
+  background: #232d40; color: #8a9ab8;
+  padding: 1px 6px; border-radius: 2px;
+  font-size: 10px; font-weight: 700;
+  font-family: ui-monospace, monospace;
+  border: 1px solid #2d3a52;
+}
+
+/* PowerMap */
+.pm-empty {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 24px 16px;
+  background: linear-gradient(135deg, var(--panel-2), var(--blue-dim));
+  border: 2px dashed var(--blue-border);
+  border-radius: 6px; gap: 6px;
+}
+.pm-empty .pm-ico { font-size: 28px; }
+.pm-empty .pm-ttl { font-size: 12.5px; font-weight: 600; }
+.pm-empty .pm-hint { font-size: 11px; color: var(--text-3); text-align: center; line-height: 1.5; max-width: 260px; }
+.pm-upload-btn {
+  margin-top: 4px; padding: 5px 12px;
+  background: var(--blue); color: white;
+  border: none; border-radius: 4px; cursor: pointer; font-size: 12px;
+}
+.pm-upload-btn:hover { background: var(--blue-light); }
+.pm-loaded { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+.pm-file-row { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.pm-file-ico { font-size: 16px; }
+.pm-file-name { font-family: ui-monospace, monospace; font-size: 11.5px; flex: 1; }
+.pm-file-meta { font-size: 10.5px; color: var(--text-3); }
+.pm-file-actions { display: flex; gap: 4px; }
+.pm-heatmap { background: white; border: 1px solid var(--border); border-radius: 4px; padding: 8px; }
+.pm-heatmap-title {
+  font-size: 10.5px; color: var(--text-3);
+  display: flex; align-items: center; gap: 6px; margin-bottom: 6px;
+}
+.pm-scale { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 10px; }
+.pm-gradient { width: 50px; height: 7px; background: linear-gradient(to right, #1e3a8a, #3b82f6, #fbbf24, #dc2626); border-radius: 2px; }
+.pm-svg { width: 100%; height: auto; display: block; }
+.pm-stats {
+  display: flex; gap: 12px;
+  font-size: 10.5px; color: var(--text-3);
+  padding-top: 6px; border-top: 1px solid var(--panel-2); margin-top: 6px;
+}
+.pm-stats .pm-v { font-family: ui-monospace, monospace; font-weight: 600; color: var(--text); }
+
+/* drawer footer */
+.drawer-foot {
+  padding: 9px 13px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-2);
+  display: flex; gap: 6px; align-items: center;
+  flex-shrink: 0;
+}
+.drawer-foot .df-fill { flex: 1; }
+.df-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  background: #fff; border-radius: 4px;
+  cursor: pointer; font-size: 12px; color: var(--text);
+  transition: all 0.1s;
+}
+.df-btn:hover { background: var(--panel-2); }
+.df-btn.primary { background: var(--blue); color: white; border-color: var(--blue); }
+.df-btn.primary:hover { background: var(--blue-light); }
+.df-btn.danger { color: var(--unplaced); border-color: #ef9a9a; }
+.df-btn.danger:hover { background: var(--unplaced-bg); }
+
+/* device SVG */
+.device { transition: opacity 0.15s; cursor: pointer; }
+.device-rect { fill: #0d2444; stroke: #f59e0b; stroke-width: 1; }
+.device.unplaced .device-rect { fill: #1c2030; stroke: #3a4060; stroke-dasharray: 4 2; }
+.device.overridden .device-rect { fill: #3a1520; stroke: #f97316; stroke-width: 2; }
+.device.focused .device-rect { stroke: #60a5fa; stroke-width: 2.5; }
+.device-label { fill: #fcd34d; font-size: 11px; font-weight: 600; pointer-events: none; text-anchor: middle; }
+.device.unplaced .device-label { fill: #444a60; }
+.device.overridden .device-label { fill: #fed7aa; }
+.device.focused .device-label { fill: #93c5fd; }
+
+/* hidden file input */
+.hidden-file { display: none; }
+
+/* ===== POWER BREAKDOWN MODAL ===== */
+.pb-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.35);
+  z-index: 400;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(2px);
+}
+.pb-modal {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.22);
+  width: 560px;
+  max-height: 80vh;
+  display: flex; flex-direction: column;
+}
+.pb-head {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.pb-head-title { font-weight: 700; font-size: 13.5px; }
+.pb-head-code {
+  font-family: ui-monospace, monospace; font-size: 12px;
+  color: var(--blue); font-weight: 600;
+}
+.pb-head .pb-close {
+  margin-left: auto; cursor: pointer;
+  color: var(--text-3); padding: 3px 7px; border-radius: 3px; font-size: 12px;
+}
+.pb-head .pb-close:hover { background: var(--panel-2); color: var(--text); }
+.pb-body { flex: 1; overflow-y: auto; padding: 16px; }
+.pb-foot {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-2);
+  display: flex; gap: 8px; justify-content: flex-end;
+}
+
+.pb-label {
+  font-size: 10.5px; color: var(--text-3); text-transform: uppercase;
+  letter-spacing: 0.4px; font-weight: 700; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.pb-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.pb-part-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 8px; border-radius: 4px;
+  background: var(--panel-2); border: 1px solid var(--border);
+  font-size: 12px;
+}
+.pb-part-chip input {
+  border: none; background: transparent;
+  font: inherit; font-size: 12px; width: 90px; padding: 0;
+  color: var(--text);
+}
+.pb-part-chip input:focus { outline: none; }
+.pb-part-del { cursor: pointer; color: var(--text-3); font-size: 10px; padding: 0 2px; }
+.pb-part-del:hover { color: var(--unplaced); }
+.pb-add-part {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 4px 8px; border-radius: 4px;
+  border: 1px dashed var(--border); cursor: pointer;
+  font-size: 12px; color: var(--blue); background: transparent;
+}
+.pb-add-part:hover { background: var(--blue-dim); border-color: var(--blue-border); }
+
+.pb-scenario-head {
+  font-size: 11.5px; font-weight: 600; color: var(--text-2);
+  padding: 6px 0 4px; margin-top: 10px;
+  border-bottom: 1px solid var(--panel-2);
+}
+.pb-scenario-head:first-of-type { margin-top: 0; }
+.pb-table {
+  width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 4px;
+}
+.pb-table th {
+  text-align: left; padding: 4px 8px;
+  font-size: 10px; color: var(--text-3);
+  font-weight: 600; text-transform: uppercase;
+}
+.pb-table th.num { text-align: right; }
+.pb-table td { padding: 3px 8px; }
+.pb-table td.pb-part-name { font-size: 11.5px; color: var(--text-2); }
+.pb-table input[type="number"] {
+  width: 72px; padding: 3px 5px;
+  border: 1px solid var(--border); border-radius: 3px;
+  font-family: ui-monospace, monospace; font-size: 12px;
+  text-align: right; background: #fff; color: var(--text);
+}
+.pb-table input[type="number"]:focus { border-color: var(--blue); outline: none; }
+.pb-total td {
+  font-weight: 700; border-top: 1.5px solid var(--border);
+  font-family: ui-monospace, monospace; font-size: 12px;
+  padding-top: 5px;
+}
+.pb-total td.num { text-align: right; padding-right: 14px; }
+.pb-empty-hint {
+  text-align: center; padding: 20px; color: var(--text-3); font-size: 12px;
+  background: var(--panel-2); border-radius: 6px; margin: 8px 0;
+}
+
+.pb-trigger {
+  font-size: 10.5px; color: var(--text-3);
+  cursor: pointer; padding: 2px 7px; border-radius: 3px;
+  border: 1px solid var(--border); background: #fff;
+  margin-left: auto;
+}
+.pb-trigger:hover { background: var(--panel-2); color: var(--text); border-color: var(--border-strong); }
+.pb-trigger.has-parts { color: var(--blue); border-color: var(--blue-border); background: var(--blue-dim); }
+</style>
+</head>
+<body>
+
+<!-- ========== MENUBAR ========== -->
+<div class="menubar" id="menubar">
+  <span class="app-logo">HScope</span>
+  <div class="menubar-sep"></div>
+
+  <div class="menu" data-menu="file">
+    <span class="menu-title">文件</span>
+    <div class="menu-dropdown">
+      <div class="menu-item disabled"><span class="label">打开单板…</span></div>
+      <div class="menu-item disabled"><span class="label">最近打开</span><span class="arrow">▶</span></div>
+      <div class="menu-divider"></div>
+      <div class="menu-item disabled"><span class="label">导出说明书…</span><span class="shortcut">Ctrl+E</span></div>
+      <div class="menu-item disabled"><span class="label">打印…</span><span class="shortcut">Ctrl+P</span></div>
+    </div>
+  </div>
+  <div class="menu" data-menu="edit">
+    <span class="menu-title">编辑</span>
+    <div class="menu-dropdown">
+      <div class="menu-item disabled"><span class="label">撤销</span><span class="shortcut">Ctrl+Z</span></div>
+      <div class="menu-item disabled"><span class="label">重做</span><span class="shortcut">Ctrl+Y</span></div>
+      <div class="menu-divider"></div>
+      <div class="menu-item disabled"><span class="label">查找…</span><span class="shortcut">Ctrl+F</span></div>
+    </div>
+  </div>
+  <div class="menu" data-menu="view">
+    <span class="menu-title">视图</span>
+    <div class="menu-dropdown">
+      <div class="menu-item"><span class="check" id="chk3d">✓</span><span class="label">显示 3D 透视</span></div>
+      <div class="menu-item"><span class="label">全屏</span><span class="shortcut">F11</span></div>
+      <div class="menu-divider"></div>
+      <div class="menu-item menu-sub">
+        <span class="label">切换配置</span><span class="arrow">▶</span>
+        <div class="submenu" id="viewMenuConfigs"></div>
+      </div>
+      <div class="menu-item" onclick="goConfigMgr()">
+        <span class="label">配置管理…</span><span class="shortcut">Ctrl+Shift+B</span>
+      </div>
+    </div>
+  </div>
+  <div class="menu" data-menu="collab">
+    <span class="menu-title">协同</span>
+    <div class="menu-dropdown">
+      <div class="menu-item disabled"><span class="label">发送至结构设计</span></div>
+      <div class="menu-item disabled"><span class="label">发送至热仿真</span></div>
+      <div class="menu-divider"></div>
+      <div class="menu-item disabled"><span class="label">评审请求…</span></div>
+    </div>
+  </div>
+
+  <div class="menubar-fill"></div>
+  <div class="menubar-right">
+    <span>硬件部 / DPU 项目 / <span class="bc-board">DPU-V3 主板</span></span>
+    <div class="user-chip" title="张小天">ZT</div>
+  </div>
+</div>
+
+<!-- ========== SHELL ========== -->
+<div class="shell">
+
+  <!-- LEFT NAV -->
+  <aside class="sidenav">
+    <div class="sidenav-head">
+      <div class="bname">DPU-V3 主板</div>
+      <div class="bsub">v2.1 · Rev B</div>
+    </div>
+
+    <div class="section-label">设计任务书</div>
+    <a class="nav-item" data-view="3d" onclick="switchView('3d')"><span class="ico">▦</span>3D 单板视图</a>
+    <a class="nav-item active" data-view="thermal" onclick="switchView('thermal')"><span class="ico">◈</span>热设计说明书</a>
+    <a class="nav-item muted"><span class="ico">◻</span>结构要素说明书</a>
+    <a class="nav-item muted"><span class="ico">✓</span>BOM 验证</a>
+    <a class="nav-item muted"><span class="ico">⊞</span>接口校验</a>
+    <div class="nav-divider"></div>
+    <div class="section-label">单板设置</div>
+    <a class="nav-item" href="board-config.html"><span class="ico">⚙</span>配置管理</a>
+    <div class="nav-divider"></div>
+    <div class="section-label">器件导航树</div>
+    <div class="device-tree" id="deviceTree"></div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- TOOLBAR -->
+    <div class="view-toolbar">
+      <div class="vt-title"><span>◈</span> 热设计说明书</div>
+      <div class="vt-sep"></div>
+
+      <div class="cfg-switcher">
+        <button class="cfg-btn" id="cfgBtn" onclick="toggleCfgDropdown(event)">
+          <span class="cfg-dot"></span>
+          <span class="cfg-label" id="cfgBtnLabel">配置: 默认（满配）</span>
+          <span class="cfg-caret">▼</span>
+        </button>
+        <div class="cfg-dropdown" id="cfgDropdown">
+          <div class="cfg-dd-header">选择配置</div>
+          <div id="cfgList"></div>
+          <div class="cfg-dd-footer">
+            <a href="#" onclick="goConfigMgr(event)">⚙ 管理配置…</a>
+            <a href="#" class="muted" onclick="mockAlert(event,'对比配置')">📊 对比</a>
+          </div>
+        </div>
+      </div>
+      <span class="cfg-diff-hint" id="diffHint"></span>
+
+      <div class="vt-fill"></div>
+      <button class="vt-btn" id="overviewBtn" onclick="toggleOverview()">⇌ 归一化概览</button>
+      <div class="vt-sep"></div>
+      <button class="vt-btn">↺ 刷新</button>
+      <button class="vt-btn">⊟ 筛选</button>
+      <button class="vt-btn">↑ 导出</button>
+    </div>
+
+    <!-- OVERVIEW PANEL -->
+    <div class="overview-panel" id="overviewPanel">
+      <div class="ov-head">
+        <div class="ov-title">⇌ 归一化位号编码矩阵</div>
+        <div class="ov-sub">行=可选编码的位号，列=所有配置，当前配置列高亮</div>
+        <div class="ov-close" onclick="toggleOverview()">✕</div>
+      </div>
+      <div id="overviewTableWrap"></div>
+    </div>
+
+    <!-- BODY -->
+    <div class="main-body">
+      <div class="content">
+        <!-- 3D BOARD -->
+        <div class="content-3d">
+          <div class="board-badge" id="boardBadge">
+            <span class="bb-name" id="bbName">—</span>
+            <span class="bb-sep">·</span>
+            <span id="bbCount">—</span>
+          </div>
+          <svg class="board-svg" id="board" viewBox="0 0 760 460" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+
+        <!-- TABLE -->
+        <div class="content-table" id="contentTable">
+          <div class="tbl-header">
+            <span class="th-title">◈ 热参数（按编码汇聚）</span>
+            <span class="th-summary" id="tableSummary"></span>
+            <span class="th-legend">
+              <span class="lg-item"><span class="lg-dot"></span>常规</span>
+              <span class="lg-item"><span class="lg-dot alt"></span>编码覆盖</span>
+              <span class="lg-item"><span class="lg-dot off"></span>不上件</span>
+            </span>
+          </div>
+          <div class="tbl-wrap">
+            <table class="code-table">
+              <thead>
+                <tr>
+                  <th style="min-width:160px">编码 / 状态</th>
+                  <th style="min-width:60px">类别</th>
+                  <th style="min-width:150px">关联位号</th>
+                  <th class="num">数量</th>
+                  <th style="min-width:80px">封装</th>
+                  <th class="num" style="min-width:100px">单颗热耗 (W)</th>
+                  <th class="num" style="min-width:70px">小计 (W)</th>
+                  <th style="min-width:170px">自定义工况</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- DRAWER -->
+      <div class="drawer" id="drawer">
+        <div class="drawer-head">
+          <div class="dr-head-row1">
+            <span class="dr-comp-ref" id="drCode">—</span>
+            <span class="dr-cfg-badge" id="drCfgBadge"></span>
+            <span class="dr-count-badge" id="drCountBadge" style="display:none"></span>
+            <span id="drStatusTag" style="display:none; margin-left:3px"></span>
+            <div style="flex:1"></div>
+            <span class="dr-close" onclick="closeDrawer()">✕</span>
+          </div>
+          <div class="dr-sub" id="drSub">
+            <span class="dr-code-mono" id="drCodeMono">—</span>
+            <span class="dr-pkg-badge" id="drPkgBadge">—</span>
+            <span class="dr-dim" id="drDimBadge">—</span>
+          </div>
+        </div>
+
+        <div class="drawer-body">
+
+          <!-- Basic info -->
+          <div class="dr-section">
+            <div class="dr-section-title">器件信息</div>
+            <div class="dr-grid">
+              <div class="dr-field">
+                <label>位号</label>
+                <span class="dr-ref-val" id="drRef">—</span>
+              </div>
+              <div class="dr-field">
+                <label>编码</label>
+                <span class="val" id="drBasicCode">—</span>
+              </div>
+              <div class="dr-field">
+                <label>封装</label>
+                <span class="val" id="drBasicPkg">—</span>
+              </div>
+              <div class="dr-field">
+                <label>尺寸 (mm)</label>
+                <span class="val" id="drBasicDim">—</span>
+              </div>
+              <div class="dr-field">
+                <label>类别</label>
+                <span class="val" id="drBasicCat">—</span>
+              </div>
+              <div class="dr-field full">
+                <label>描述</label>
+                <span class="val" id="drBasicDesc">—</span>
+              </div>
+            </div>
+            <div class="dr-collapse-toggle" id="collapseToggle" onclick="togglePositionInfo()">
+              <span class="dr-caret" id="collapseCaret">▾</span>
+              位置信息
+            </div>
+            <div class="dr-collapse-content hidden" id="positionInfo">
+              <div class="dr-grid" style="margin-top:6px">
+                <div class="dr-field"><label>X (mm)</label><span class="val" id="drBasicX">—</span></div>
+                <div class="dr-field"><label>Y (mm)</label><span class="val" id="drBasicY">—</span></div>
+                <div class="dr-field"><label>角度 (°)</label><span class="val" id="drBasicAngle">0</span></div>
+                <div class="dr-field"><label>宽度 (mm)</label><span class="val" id="drBasicW">—</span></div>
+                <div class="dr-field"><label>高度 (mm)</label><span class="val" id="drBasicH">—</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dr-divider"></div>
+
+          <!-- Thermal section (shown only in thermal view) -->
+          <div class="dr-thermal-section" id="drThermalSection">
+            <div class="dr-tabs" id="drawerTabs">
+              <div class="dr-tab active" data-tab="conds" onclick="switchDrawerTab('conds')">工况热耗</div>
+              <div class="dr-tab" data-tab="thermal" onclick="switchDrawerTab('thermal')">热阻</div>
+              <div class="dr-tab" data-tab="temp" onclick="switchDrawerTab('temp')">温度规格</div>
+              <div class="dr-tab" data-tab="pm" onclick="switchDrawerTab('pm')">Powermap</div>
+            </div>
+
+            <!-- 工况热耗 -->
+            <div class="tab-panel active" data-panel="conds">
+              <div class="dr-section">
+                <div class="dr-hint">编码级热耗，同编码所有位号共享。</div>
+                <div class="dr-section-title">
+                  常规热耗
+                  <span class="pb-trigger" id="drBreakdownBtn" onclick="openPowerBreakdown()">⊞ 分解热耗</span>
+                </div>
+                <div class="dr-grid">
+                  <div class="dr-field">
+                    <label>Typical (W)</label>
+                    <input type="number" id="drPwrTyp" step="0.1">
+                  </div>
+                  <div class="dr-field">
+                    <label>Maximum (W)</label>
+                    <input type="number" id="drPwrMax" step="0.1">
+                  </div>
+                </div>
+                <div class="dr-board-hint" id="drPwrBoardHint"></div>
+              </div>
+              <div class="dr-section">
+                <div class="dr-section-title">
+                  自定义工况
+                  <span class="add-scenario" onclick="addScenario()">＋ 添加工况</span>
+                </div>
+                <div class="scenario-list" id="drScenarios"></div>
+                <div class="dr-board-hint" id="drScBoardHint"></div>
+              </div>
+              <div class="dr-section">
+                <div class="dr-section-title">备注</div>
+                <div class="dr-field">
+                  <textarea id="drNotes" placeholder="设计注意事项、约束、风险点…"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- 热阻 -->
+            <div class="tab-panel" data-panel="thermal">
+              <div class="dr-section">
+                <div class="dr-hint thermal">热阻绑定到编码，同编码位号共享。</div>
+                <div class="dr-section-title">
+                  热阻 (°C/W)
+                  <button class="pdf-btn" onclick="openPdf()">📄 PDF</button>
+                </div>
+                <div class="dr-grid">
+                  <div class="dr-field">
+                    <label>θ<sub>JC</sub></label>
+                    <input type="number" id="drRjc" step="0.01">
+                  </div>
+                  <div class="dr-field">
+                    <label>θ<sub>JB</sub></label>
+                    <input type="number" id="drRjb" step="0.01">
+                  </div>
+                  <div class="dr-field full">
+                    <label>θ<sub>JA</sub></label>
+                    <input type="number" id="drRja" step="0.01">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 温度规格 -->
+            <div class="tab-panel" data-panel="temp">
+              <div class="dr-section">
+                <div class="dr-hint temp">温度规格 + 降额评估。</div>
+                <div class="dr-section-title">
+                  温度规格 (°C)
+                  <button class="pdf-btn" onclick="openPdf()">📄 PDF</button>
+                </div>
+                <div class="dr-grid">
+                  <div class="dr-field">
+                    <label>T<sub>j max</sub></label>
+                    <input type="number" id="drTjMax">
+                  </div>
+                  <div class="dr-field">
+                    <label>T<sub>op max</sub></label>
+                    <input type="number" id="drTopMax">
+                  </div>
+                  <div class="dr-field">
+                    <label>T<sub>op min</sub></label>
+                    <input type="number" id="drTopMin">
+                  </div>
+                  <div class="dr-field">
+                    <label>T<sub>stg max</sub></label>
+                    <input type="number" id="drTstgMax">
+                  </div>
+                </div>
+              </div>
+              <div class="dr-section">
+                <div class="dr-section-title">降额</div>
+                <div class="dr-grid">
+                  <div class="dr-field">
+                    <label>降额策略</label>
+                    <select id="drDerateSelect">
+                      <option value="">— 选择 —</option>
+                      <option value="company">公司级 (85°C)</option>
+                      <option value="aerospace">航空级 (70°C)</option>
+                    </select>
+                  </div>
+                  <div class="dr-field">
+                    <label>降额值 (%)</label>
+                    <input type="number" id="drDerateValue" placeholder="如 90">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PowerMap -->
+            <div class="tab-panel" data-panel="pm">
+              <div class="dr-section">
+                <div class="dr-hint pm">Powermap 绑定到编码，die 级功耗分布，黑盒附件。</div>
+                <div class="dr-section-title">PowerMap</div>
+                <div id="drPmCard"></div>
+                <input type="file" class="hidden-file" id="drPmFile" accept=".xlsx,.xls,.csv" onchange="onPmFileSelected(event)">
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /drawer-body -->
+
+        <!-- DRAWER FOOTER -->
+        <div class="drawer-foot">
+          <button class="df-btn danger" onclick="onDrawerDelete()">🗑 删除编码</button>
+          <div class="df-fill"></div>
+          <button class="df-btn" onclick="closeDrawer()">取消</button>
+          <button class="df-btn primary" onclick="onDrawerSave()">保存</button>
+        </div>
+      </div><!-- /drawer -->
+
+    </div><!-- /main-body -->
+  </div><!-- /main -->
+</div><!-- /shell -->
+
+<script src="js/store.js"></script>
+<script>
+// ============================================================
+// 编码详情数据
+// ============================================================
+const CODE_DETAILS = {
+  'NVIDIA-H100': {
+    package: 'SXM5', dim: { l: 80, w: 70, h: 8.5 },
+    rTheta: { jc: 0.04, jb: 0.6, ja: 1.2 },
+    tempSpec: { tjMax: 85, topMax: 70, topMin: 0, tstgMax: 105 },
+    derate: '85% @ 70°C',
+    powerTyp: 600, powerMax: 700,
+    powerParts: [
+      { id: 'p1', name: 'Compute Die' },
+      { id: 'p2', name: 'HBM Stack' },
+    ],
+    powerPartsDefault: { p1: { typ: 500, max: 560 }, p2: { typ: 100, max: 140 } },
+    scenarios: [
+      { id: 's1', name: '满载推理', typ: 650, max: 700, parts: { p1: { typ: 520, max: 560 }, p2: { typ: 130, max: 140 } } },
+      { id: 's2', name: '日常负载', typ: 350, max: 500, parts: { p1: { typ: 280, max: 400 }, p2: { typ: 70, max: 100 } } },
+      { id: 's3', name: '空载',     typ: 50,  max: 80,  parts: { p1: { typ: 38, max: 62 }, p2: { typ: 12, max: 18 } } },
+    ],
+    notes: 'Hopper 架构 GPU，需要 Liquid Cooling 或大型主动散热。',
+    powermap: { name: 'H100_die_powermap_v2.xlsx', size: '128 KB', updatedAt: '2026-04-12', grid: 12, peak: 65, avg: 28 },
+    pdf: 'mock://datasheets/NVIDIA-H100.pdf',
+  },
+  'NVIDIA-A100': {
+    package: 'SXM4', dim: { l: 80, w: 65, h: 7.8 },
+    rTheta: { jc: 0.05, jb: 0.7, ja: 1.4 },
+    tempSpec: { tjMax: 90, topMax: 75, topMin: 0, tstgMax: 105 },
+    derate: '90% @ 70°C',
+    powerTyp: 350, powerMax: 400,
+    scenarios: [
+      { id: 's1', name: '满载推理', typ: 380, max: 400 },
+      { id: 's2', name: '日常负载', typ: 180, max: 280 },
+    ],
+    notes: 'Ampere 架构，可作为 H100 的低功耗替代。',
+    powermap: { name: 'A100_die_powermap.xlsx', size: '96 KB', updatedAt: '2025-11-08', grid: 10, peak: 38, avg: 17 },
+    pdf: 'mock://datasheets/NVIDIA-A100.pdf',
+  },
+  'INTEL-8380': {
+    package: 'LGA4189', dim: { l: 76.0, w: 56.5, h: 7.5 },
+    rTheta: { jc: 0.08, jb: 0.85, ja: 1.6 },
+    tempSpec: { tjMax: 92, topMax: 75, topMin: 5, tstgMax: 100 },
+    derate: '90% @ 70°C',
+    powerTyp: 230, powerMax: 270,
+    powerParts: [
+      { id: 'p1', name: 'CPU Cores' },
+      { id: 'p2', name: 'IO/UPI Die' },
+    ],
+    powerPartsDefault: { p1: { typ: 190, max: 220 }, p2: { typ: 40, max: 50 } },
+    scenarios: [
+      { id: 's1', name: 'TDP',  typ: 230, max: 270, parts: { p1: { typ: 190, max: 220 }, p2: { typ: 40, max: 50 } } },
+      { id: 's2', name: '常态', typ: 150, max: 220, parts: { p1: { typ: 120, max: 180 }, p2: { typ: 30, max: 40 } } },
+    ],
+    notes: 'Ice Lake-SP, 40 核',
+    powermap: { name: 'ICX-8380_powermap.xlsx', size: '142 KB', updatedAt: '2026-01-22', grid: 14, peak: 24, avg: 11 },
+    pdf: 'mock://datasheets/INTEL-8380.pdf',
+  },
+  'INTEL-6330': {
+    package: 'LGA4189', dim: { l: 76.0, w: 56.5, h: 7.5 },
+    rTheta: { jc: 0.09, jb: 0.9, ja: 1.7 },
+    tempSpec: { tjMax: 92, topMax: 75, topMin: 5, tstgMax: 100 },
+    derate: '90% @ 70°C',
+    powerTyp: 165, powerMax: 185,
+    scenarios: [{ id: 's1', name: 'TDP', typ: 165, max: 185 }],
+    notes: 'Ice Lake-SP, 28 核，低功耗替代',
+    powermap: null, pdf: 'mock://datasheets/INTEL-6330.pdf',
+  },
+  'INTEL-5318Y': {
+    package: 'LGA4189', dim: { l: 76.0, w: 56.5, h: 7.5 },
+    rTheta: { jc: 0.10, jb: 0.95, ja: 1.8 },
+    tempSpec: { tjMax: 92, topMax: 75, topMin: 5, tstgMax: 100 },
+    derate: '90% @ 70°C',
+    powerTyp: 145, powerMax: 165,
+    scenarios: [], notes: '成本优化版 24 核', powermap: null, pdf: 'mock://datasheets/INTEL-5318Y.pdf',
+  },
+  'XCKU15P': {
+    package: 'FCBGA1156', dim: { l: 35, w: 35, h: 3.0 },
+    rTheta: { jc: 0.4, jb: 1.5, ja: 8.5 },
+    tempSpec: { tjMax: 100, topMax: 85, topMin: -40, tstgMax: 125 },
+    derate: '85% @ 70°C',
+    powerTyp: 32, powerMax: 45,
+    scenarios: [
+      { id: 's1', name: '满负载', typ: 42, max: 45 },
+      { id: 's2', name: '空闲',   typ: 8,  max: 14 },
+    ],
+    notes: 'Xilinx UltraScale+ FPGA', powermap: null, pdf: 'mock://datasheets/XCKU15P.pdf',
+  },
+  'TPS53667': {
+    package: 'QFN-40', dim: { l: 6, w: 6, h: 0.9 },
+    rTheta: { jc: 1.8, jb: 12, ja: 28 },
+    tempSpec: { tjMax: 125, topMax: 105, topMin: -40, tstgMax: 150 },
+    derate: '80% @ 85°C',
+    powerTyp: 3.0, powerMax: 4.5,
+    scenarios: [], notes: '多相数字电源控制器', powermap: null, pdf: 'mock://datasheets/TPS53667.pdf',
+  },
+  'BCM56780': {
+    package: 'BGA1517', dim: { l: 45, w: 45, h: 3.5 },
+    rTheta: { jc: 0.6, jb: 1.8, ja: 9.0 },
+    tempSpec: { tjMax: 105, topMax: 85, topMin: 0, tstgMax: 125 },
+    derate: '85% @ 70°C',
+    powerTyp: 42, powerMax: 55,
+    scenarios: [], notes: 'Broadcom Trident 4',
+    powermap: { name: 'BCM56780_pmap.xlsx', size: '64 KB', updatedAt: '2025-09-30', grid: 8, peak: 19, avg: 8 },
+    pdf: 'mock://datasheets/BCM56780.pdf',
+  },
+  'MARVELL-88E': { package: 'QFN-56', dim: { l: 8, w: 8, h: 0.85 }, rTheta: { jc: 3.0, jb: 18, ja: 34 }, tempSpec: { tjMax: 110, topMax: 85, topMin: -40, tstgMax: 150 }, derate: '85%', powerTyp: 2.5, powerMax: 3.2, scenarios: [], notes: 'PHY 芯片', powermap: null, pdf: 'mock://datasheets/88E.pdf' },
+  'AST2600':     { package: 'BGA661', dim: { l: 21, w: 21, h: 1.6 }, rTheta: { jc: 2.2, jb: 8, ja: 18 }, tempSpec: { tjMax: 105, topMax: 85, topMin: 0, tstgMax: 125 }, derate: '90%', powerTyp: 4.5, powerMax: 5.5, scenarios: [], notes: 'BMC SoC', powermap: null, pdf: 'mock://datasheets/AST2600.pdf' },
+  'HMAA8GR7AJR4N': { package: 'RDIMM', dim: { l: 133.4, w: 4.5, h: 31.3 }, rTheta: { jc: 2.5, jb: 4.5, ja: 14 }, tempSpec: { tjMax: 95, topMax: 85, topMin: 0, tstgMax: 95 }, derate: '90%', powerTyp: 5, powerMax: 6, scenarios: [], notes: '32GB DDR5 RDIMM', powermap: null, pdf: 'mock://datasheets/HMAA8GR7.pdf' },
+  'SAMSUNG-M393':  { package: 'RDIMM', dim: { l: 133.4, w: 4.5, h: 31.3 }, rTheta: { jc: 2.6, jb: 4.6, ja: 14.2 }, tempSpec: { tjMax: 95, topMax: 85, topMin: 0, tstgMax: 95 }, derate: '90%', powerTyp: 4.8, powerMax: 5.5, scenarios: [], notes: 'Samsung DDR5 RDIMM', powermap: null, pdf: 'mock://datasheets/M393.pdf' },
+  'TPS5432':     { package: 'QFN-32', dim: { l: 5, w: 5, h: 0.9 }, rTheta: { jc: 2.4, jb: 14, ja: 32 }, tempSpec: { tjMax: 125, topMax: 105, topMin: -40, tstgMax: 150 }, derate: '80% @ 85°C', powerTyp: 8, powerMax: 12, scenarios: [], notes: '同步降压 VRM', powermap: null, pdf: 'mock://datasheets/TPS5432.pdf' },
+  'MT25QU':      { package: 'WSON-8', dim: { l: 6, w: 5, h: 0.7 }, rTheta: { jc: 5, jb: 25, ja: 60 }, tempSpec: { tjMax: 85, topMax: 85, topMin: -40, tstgMax: 150 }, derate: '90%', powerTyp: 0.6, powerMax: 0.8, scenarios: [], notes: 'NOR Flash 256Mb', powermap: null, pdf: 'mock://datasheets/MT25QU.pdf' },
+  'AT24C':       { package: 'SOIC-8', dim: { l: 5, w: 4, h: 1.5 }, rTheta: { jc: 8, jb: 35, ja: 80 }, tempSpec: { tjMax: 85, topMax: 85, topMin: -40, tstgMax: 150 }, derate: '90%', powerTyp: 0.15, powerMax: 0.2, scenarios: [], notes: 'I²C EEPROM', powermap: null, pdf: 'mock://datasheets/AT24C.pdf' },
+  'SI5395':      { package: 'QFN-64', dim: { l: 9, w: 9, h: 1.0 }, rTheta: { jc: 3.5, jb: 15, ja: 30 }, tempSpec: { tjMax: 95, topMax: 85, topMin: -40, tstgMax: 125 }, derate: '85%', powerTyp: 2.2, powerMax: 2.8, scenarios: [], notes: '低抖动时钟产生器', powermap: null, pdf: 'mock://datasheets/SI5395.pdf' },
+};
+
+function getCodeDetails(code, base) {
+  if (CODE_DETAILS[code]) return CODE_DETAILS[code];
+  base = base || {};
+  return {
+    package: '—', dim: { l: 0, w: 0, h: 0 },
+    rTheta: { jc: 0, jb: 0, ja: base.thermalR || 0 },
+    tempSpec: { tjMax: base.maxTemp || 85, topMax: 85, topMin: 0, tstgMax: 125 },
+    derate: '90%',
+    powerTyp: Math.round((base.power || 0) * 0.85 * 10) / 10,
+    powerMax: base.power || 0,
+    scenarios: [], notes: '', powermap: null,
+    pdf: 'mock://datasheets/' + code + '.pdf',
+  };
+}
+
+// ============================================================
+// Runtime state
+// ============================================================
+const SELF_KEY = 'hscope_thermal_lastcfg';
+let currentConfigId = new URLSearchParams(location.search).get('cfg')
+  || localStorage.getItem(SELF_KEY) || 'default';
+let currentView = 'thermal';
+let focusedCompId = null;
+let activeRowKey = null;
+let activeDrawerCode = null;
+const collapsedCats = new Set();
+const expandedCodes = new Set();
+
+function currentCfg() {
+  return Store.configurations.find(c => c.id === currentConfigId) || Store.configurations[0];
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g,
+    m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+// ============================================================
+// View switching
+// ============================================================
+function switchView(view) {
+  currentView = view;
+  document.querySelectorAll('.nav-item[data-view]').forEach(el => {
+    el.classList.toggle('active', el.dataset.view === view);
+  });
+  document.getElementById('contentTable').classList.toggle('hidden', view !== 'thermal');
+  document.getElementById('drThermalSection').classList.toggle('show', view === 'thermal');
+  if (view === 'thermal') renderTable();
+}
+
+// ============================================================
+// Menubar
+// ============================================================
+document.querySelectorAll('.menu').forEach(m => {
+  m.addEventListener('mouseenter', () => {
+    if (document.querySelector('.menu.open')) {
+      document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+      m.classList.add('open');
+    }
+  });
+  m.querySelector('.menu-title').addEventListener('click', e => {
+    e.stopPropagation();
+    const wasOpen = m.classList.contains('open');
+    document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+    if (!wasOpen) m.classList.add('open');
+  });
+});
+document.addEventListener('click', () => {
+  document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+  document.getElementById('cfgDropdown').classList.remove('show');
+});
+
+function renderViewMenuConfigs() {
+  const sub = document.getElementById('viewMenuConfigs');
+  sub.innerHTML = Store.configurations.map(c => `
+    <div class="menu-item" onclick="switchConfig('${c.id}');event.stopPropagation()">
+      <span class="check">${c.id === currentConfigId ? '●' : ''}</span>
+      <span class="label">${esc(c.name)}</span>
+    </div>`).join('');
+}
+
+function goConfigMgr(e) {
+  if (e) e.preventDefault();
+  location.href = `board-config.html?cfg=${currentConfigId}`;
+}
+function mockAlert(e, msg) { if (e) e.preventDefault(); alert(msg); }
+
+// ============================================================
+// Config switcher
+// ============================================================
+function renderCfgSwitcher() {
+  const cfg = currentCfg();
+  const diff = Store.countDiff(cfg.id);
+  const btn = document.getElementById('cfgBtn');
+  document.getElementById('cfgBtnLabel').textContent = cfg.name;
+
+  if (cfg.id === 'default') {
+    btn.classList.remove('non-default');
+    document.getElementById('diffHint').textContent = '';
+  } else {
+    btn.classList.add('non-default');
+    const placed = Store.getComponentsForConfig(cfg.id).filter(c => c.status === 'placed');
+    const totalP = placed.reduce((s, c) => s + ((c.effectiveParams ? c.effectiveParams.power : c.power) || 0), 0);
+    document.getElementById('diffHint').textContent = `差异 ${diff} 项 · ${totalP.toFixed(0)} W`;
+  }
+
+  document.getElementById('cfgList').innerHTML = Store.configurations.map(c => {
+    const d = Store.countDiff(c.id);
+    const isCurrent = c.id === currentConfigId;
+    return `
+      <div class="cfg-dd-item ${isCurrent ? 'current' : ''}" onclick="switchConfig('${c.id}')">
+        <div class="cfg-radio"></div>
+        <div class="cfg-body">
+          <div class="cfg-name">
+            ${c.locked ? '<span class="cfg-lock">🔒</span>' : ''}
+            ${esc(c.name)}
+            <span class="diff-badge ${d === 0 ? 'zero' : ''}">${d === 0 ? '与满配一致' : '−' + d + ' 器件'}</span>
+          </div>
+          <div class="cfg-desc">${esc(c.description || '—')}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function toggleCfgDropdown(e) {
+  e.stopPropagation();
+  document.getElementById('cfgDropdown').classList.toggle('show');
+}
+
+function switchConfig(id) {
+  currentConfigId = id;
+  localStorage.setItem(SELF_KEY, id);
+  const url = new URL(location.href);
+  url.searchParams.set('cfg', id);
+  history.replaceState(null, '', url);
+  document.getElementById('cfgDropdown').classList.remove('show');
+  document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+  closeDrawer();
+  render();
+}
+
+// ============================================================
+// Device tree
+// ============================================================
+function renderDeviceTree() {
+  const byCat = {};
+  Store.components.forEach(c => {
+    if (!byCat[c.category]) byCat[c.category] = [];
+    byCat[c.category].push(c);
+  });
+  document.getElementById('deviceTree').innerHTML = Object.keys(byCat).map(cat => {
+    const items = byCat[cat];
+    const collapsed = collapsedCats.has(cat);
+    const rows = items.map(c => {
+      const st = Store.getStatus(currentConfigId, c.id);
+      const cls = 'tree-item'
+        + (st === 'unplaced' ? ' unplaced' : '')
+        + (c.id === focusedCompId ? ' focused' : '');
+      return `<div class="${cls}" onclick="focusComponent('${c.id}')">
+        <span class="tid">${c.id}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name)}</span>
+      </div>`;
+    }).join('');
+    return `
+      <div>
+        <div class="cat-header ${collapsed ? 'collapsed' : ''}" onclick="toggleCat('${cat}')">
+          <span class="cat-caret">▼</span>
+          <span>${esc(cat)}</span>
+          <span class="cat-cnt">${items.length}</span>
+        </div>
+        <div class="cat-items">${rows}</div>
+      </div>`;
+  }).join('');
+}
+
+function toggleCat(cat) {
+  if (collapsedCats.has(cat)) collapsedCats.delete(cat); else collapsedCats.add(cat);
+  renderDeviceTree();
+}
+function focusComponent(id) {
+  focusedCompId = id;
+  renderDeviceTree();
+  renderBoard();
+
+  // 在 3D 视图下，点击器件打开抽屉（仅显示基本信息）
+  if (currentView === '3d') {
+    // 找到该器件对应的 rowKey（按编码+状态聚合）
+    const rows = aggregateByCode(currentConfigId);
+    const comp = Store.components.find(c => c.id === id);
+    if (!comp) return;
+    const st = Store.getStatus(currentConfigId, id);
+    const eff = Store.getEffectiveCode(currentConfigId, id);
+    const key = `${st}|${eff}`;
+    const r = rows.find(x => x.rowKey === key);
+    if (r) {
+      activeRowKey = r.rowKey;
+      activeDrawerCode = r.code;
+      fillDrawer(r);
+      document.getElementById('drawer').classList.add('show');
+    }
+  }
+}
+
+// ============================================================
+// Board SVG
+// ============================================================
+function renderBoard() {
+  const svg = document.getElementById('board');
+  const frame = `
+    <rect x="4" y="4" width="752" height="452" fill="#08182e" rx="8"/>
+    <rect x="10" y="10" width="740" height="440" fill="#0c2040" rx="6" opacity="0.6"/>
+    <!-- grid lines -->
+    ${Array.from({length:7},(_,i)=>`<line x1="${i*110+50}" y1="10" x2="${i*110+50}" y2="450" stroke="#ffffff08" stroke-width="1"/>`).join('')}
+    ${Array.from({length:5},(_,i)=>`<line x1="10" y1="${i*90+50}" x2="750" y2="${i*90+50}" stroke="#ffffff08" stroke-width="1"/>`).join('')}
+  `;
+  const devs = Store.components.map(c => {
+    const st = Store.getStatus(currentConfigId, c.id);
+    const eff = Store.getEffectiveCode(currentConfigId, c.id);
+    const isOver = st === 'placed' && eff !== c.code;
+    let cls = 'device';
+    if (st === 'unplaced') cls += ' unplaced';
+    else if (isOver) cls += ' overridden';
+    if (c.id === focusedCompId) cls += ' focused';
+    const cx = c.x + c.w / 2;
+    const cy = c.y + c.h / 2 + 4;
+    return `<g class="${cls}" onclick="focusComponent('${c.id}')">
+      <rect class="device-rect" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="2"/>
+      <text class="device-label" x="${cx}" y="${cy}">${c.id}</text>
+      <title>${c.id} · ${c.name}${isOver ? ' [' + eff + ']' : ''}</title>
+    </g>`;
+  }).join('');
+  svg.innerHTML = frame + devs;
+
+  const list = Store.getComponentsForConfig(currentConfigId);
+  const placed = list.filter(c => c.status === 'placed').length;
+  document.getElementById('bbName').textContent = currentCfg().name;
+  document.getElementById('bbCount').textContent = `上件 ${placed} / ${list.length}`;
+}
+
+// ============================================================
+// Aggregate by code
+// ============================================================
+function aggregateByCode(configId) {
+  const all = Store.getComponentsForConfig(configId);
+  const groups = new Map();
+  for (const c of all) {
+    const key = `${c.status}|${c.effectiveCode}`;
+    if (!groups.has(key)) {
+      groups.set(key, { rowKey: key, status: c.status, code: c.effectiveCode, components: [], category: c.category });
+    }
+    groups.get(key).components.push({ id: c.id, name: c.name, isOverridden: c.isOverridden, originalCode: c.code });
+  }
+  const rows = Array.from(groups.values());
+  rows.forEach(r => {
+    r.isOverrideRow = r.status === 'placed' && r.components.some(c => c.isOverridden);
+    r.details = getCodeDetails(r.code, Store.components.find(x => x.id === r.components[0].id));
+  });
+  rows.sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'placed' ? -1 : 1;
+    return a.code.localeCompare(b.code);
+  });
+  return rows;
+}
+
+// ============================================================
+// Table render
+// ============================================================
+function renderTable() {
+  const rows = aggregateByCode(currentConfigId);
+  const list = Store.getComponentsForConfig(currentConfigId);
+  const placed = list.filter(c => c.status === 'placed');
+  const unplaced = list.filter(c => c.status === 'unplaced');
+  const overridden = placed.filter(c => c.isOverridden).length;
+  const totalP = placed.reduce((s, c) => s + ((c.effectiveParams ? c.effectiveParams.power : c.power) || 0), 0);
+
+  document.getElementById('tableSummary').textContent =
+    `${rows.length} 个编码 · 上件 ${placed.length} · 不上件 ${unplaced.length} · 编码覆盖 ${overridden} · 总功耗 ${totalP.toFixed(1)} W`;
+
+  document.getElementById('tbody').innerHTML = rows.map(r => {
+    const det = r.details;
+    const isUnplaced = r.status === 'unplaced';
+    const isExp = expandedCodes.has(r.rowKey);
+    const trCls = ['clickable']
+      .concat(isUnplaced ? ['row-unplaced'] : [])
+      .concat(r.rowKey === activeRowKey ? ['row-active'] : [])
+      .join(' ');
+
+    // status tag
+    let stTag = '';
+    if (isUnplaced) stTag = `<span class="tag tag-unplaced">✕ 不上件</span>`;
+    else if (r.isOverrideRow) stTag = `<span class="tag tag-override">⇌ 衍生编码</span>`;
+
+    // refdes chips (show first 4, then +N)
+    const chips = r.components.slice(0, 4).map(c => {
+      const cls = isUnplaced ? 'unplaced' : (c.isOverridden ? 'overridden' : '');
+      return `<span class="refdes-chip ${cls}">${c.id}</span>`;
+    }).join('') + (r.components.length > 4
+      ? `<span class="refdes-chip more">+${r.components.length - 4}</span>` : '');
+
+    // scenario pills
+    const scenes = isUnplaced ? [] : (det.scenarios || []).slice(0, 2);
+    const moreSc = !isUnplaced && det.scenarios && det.scenarios.length > 2
+      ? `<span class="scenario-pill empty">+${det.scenarios.length - 2}</span>` : '';
+    const scHtml = isUnplaced
+      ? `<span class="scenario-pill empty">—</span>`
+      : scenes.length === 0
+        ? `<span class="scenario-pill empty">未配置</span>`
+        : scenes.map(s => `<span class="scenario-pill" title="${esc(s.name)}: typ ${s.typ} / max ${s.max} W">
+            <span class="sp-name">${esc(s.name)}</span>
+            <span class="sp-val">${s.typ}/${s.max}</span>
+          </span>`).join('') + moreSc;
+
+    // sub-rows when expanded
+    const subRows = isExp ? r.components.map(c => `
+      <tr class="subrow" style="cursor:pointer" onclick="focusComponent('${c.id}')">
+        <td style="padding-left:28px">
+          <span style="color:#b0a898;margin-right:4px;font-size:10px">└</span>
+          <span style="font-family:ui-monospace,monospace;font-weight:700;font-size:12px">${c.id}</span>
+          <span style="color:var(--text-3);font-size:11px;margin-left:6px">${esc(c.name)}</span>
+          ${c.isOverridden ? `<span class="tag tag-override" style="font-size:9px;padding:0 4px;margin-left:6px">衍生</span>` : ''}
+        </td>
+        <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+      </tr>`).join('') : '';
+
+    return `
+      <tr class="${trCls}" data-row="${r.rowKey}" onclick="openDrawer('${r.rowKey}')">
+        <td>
+          <div class="code-cell">
+            <span class="code-expand" onclick="event.stopPropagation();toggleCodeExpand('${r.rowKey}')">${isExp ? '▾' : '▸'}</span>
+            <div>
+              <div class="code-name">${esc(r.code)}</div>
+              <div style="margin-top:3px">${stTag}</div>
+            </div>
+          </div>
+        </td>
+        <td style="color:var(--text-3);font-size:11.5px;white-space:nowrap">${esc(r.category)}</td>
+        <td><div class="refdes-list">${chips}</div></td>
+        <td class="num"><b>${r.components.length}</b></td>
+        <td style="font-size:11.5px;white-space:nowrap">${esc(det.package)}</td>
+        <td class="num">
+          <div class="power-cell">
+            <span class="pw-typ">typ ${det.powerTyp}</span>
+            <span class="pw-max">max ${det.powerMax}</span>
+          </div>
+        </td>
+        <td class="num">
+          <div class="power-cell">
+            <span class="pw-typ">${isUnplaced ? '—' : (det.powerTyp * r.components.length)}</span>
+            <span class="pw-max">${isUnplaced ? '' : (det.powerMax * r.components.length)}</span>
+          </div>
+        </td>
+        <td><div class="scenario-pill-list">${scHtml}</div></td>
+        <td>
+          <div style="display:flex;gap:3px">
+            ${det.powermap ? `<button class="op-btn primary has-pm" onclick="event.stopPropagation();openDrawerToPm('${r.rowKey}')">📊</button>` : ''}
+          </div>
+        </td>
+      </tr>${subRows}`;
+  }).join('');
+}
+
+function toggleCodeExpand(rowKey) {
+  if (expandedCodes.has(rowKey)) expandedCodes.delete(rowKey); else expandedCodes.add(rowKey);
+  renderTable();
+}
+
+// ============================================================
+// Drawer
+// ============================================================
+function openDrawer(rowKey) {
+  const rows = aggregateByCode(currentConfigId);
+  const r = rows.find(x => x.rowKey === rowKey);
+  if (!r) return;
+  activeRowKey = rowKey;
+  activeDrawerCode = r.code;
+  fillDrawer(r);
+  document.getElementById('drawer').classList.add('show');
+  document.querySelectorAll('.code-table tr').forEach(tr => {
+    tr.classList.toggle('row-active', tr.dataset.row === rowKey);
+  });
+}
+
+function openDrawerToPm(rowKey) {
+  openDrawer(rowKey);
+  switchDrawerTab('pm');
+}
+
+function closeDrawer() {
+  activeRowKey = null;
+  activeDrawerCode = null;
+  document.getElementById('drawer').classList.remove('show');
+  document.querySelectorAll('.code-table tr.row-active').forEach(tr => tr.classList.remove('row-active'));
+}
+
+function fillDrawer(r) {
+  const det = r.details;
+  const isUnplaced = r.status === 'unplaced';
+
+  document.getElementById('drCode').textContent = r.code;
+  document.getElementById('drCfgBadge').textContent = currentCfg().name;
+
+  const tag = document.getElementById('drStatusTag');
+  if (isUnplaced) {
+    tag.style.display = '';
+    tag.className = 'tag tag-unplaced';
+    tag.textContent = '✕ 不上件';
+  } else if (r.isOverrideRow) {
+    tag.style.display = '';
+    tag.className = 'tag tag-override';
+    tag.textContent = '⇌ 衍生编码';
+  } else {
+    tag.style.display = 'none';
+  }
+
+  document.getElementById('drCodeMono').textContent = r.code;
+  document.getElementById('drPkgBadge').textContent = det.package;
+  document.getElementById('drDimBadge').textContent = `${det.dim.l} × ${det.dim.w} × ${det.dim.h} mm`;
+
+  const comp = Store.components.find(c => c.id === r.components[0]?.id) || {};
+  document.getElementById('drRef').textContent = r.components.map(c => c.id).join(', ') || '—';
+  document.getElementById('drBasicCode').textContent = r.code;
+  document.getElementById('drBasicPkg').textContent = det.package;
+  document.getElementById('drBasicDim').textContent = `${det.dim.l} × ${det.dim.w} × ${det.dim.h}`;
+  document.getElementById('drBasicCat').textContent = r.category;
+  document.getElementById('drBasicDesc').textContent = comp.name || '—';
+  document.getElementById('drBasicX').textContent = comp.x ?? '—';
+  document.getElementById('drBasicY').textContent = comp.y ?? '—';
+  document.getElementById('drBasicAngle').textContent = '0';
+  document.getElementById('drBasicW').textContent = comp.w ?? '—';
+  document.getElementById('drBasicH').textContent = comp.h ?? '—';
+
+  document.getElementById('drPwrTyp').value = det.powerTyp;
+  document.getElementById('drPwrMax').value = det.powerMax;
+
+  // Power breakdown state
+  const hasParts = det.powerParts && det.powerParts.length > 0;
+  document.getElementById('drPwrTyp').disabled = hasParts;
+  document.getElementById('drPwrMax').disabled = hasParts;
+  const pbBtn = document.getElementById('drBreakdownBtn');
+  if (hasParts) {
+    pbBtn.className = 'pb-trigger has-parts';
+    pbBtn.textContent = `⊞ 已分解 (${det.powerParts.length})`;
+  } else {
+    pbBtn.className = 'pb-trigger';
+    pbBtn.textContent = '⊞ 分解热耗';
+  }
+
+  // Count badge & board-level context
+  const cnt = r.components.length;
+  const cntBadge = document.getElementById('drCountBadge');
+  if (cnt > 1) {
+    cntBadge.style.display = '';
+    cntBadge.textContent = `× ${cnt}`;
+  } else {
+    cntBadge.style.display = 'none';
+  }
+
+  const pwrHint = document.getElementById('drPwrBoardHint');
+  if (cnt > 1 && !isUnplaced) {
+    pwrHint.className = 'dr-board-hint show';
+    pwrHint.innerHTML = `<span class="bh-label">板级合计</span> × ${cnt} = typ <span class="bh-val">${det.powerTyp * cnt}</span> / max <span class="bh-val">${det.powerMax * cnt}</span> W`;
+  } else {
+    pwrHint.className = 'dr-board-hint';
+    pwrHint.innerHTML = '';
+  }
+
+  renderScenarios(det, cnt, isUnplaced);
+
+  document.getElementById('drRjc').value = det.rTheta.jc;
+  document.getElementById('drRjb').value = det.rTheta.jb;
+  document.getElementById('drRja').value = det.rTheta.ja;
+
+  document.getElementById('drTjMax').value = det.tempSpec.tjMax;
+  document.getElementById('drTopMax').value = det.tempSpec.topMax;
+  document.getElementById('drTopMin').value = det.tempSpec.topMin;
+  document.getElementById('drTstgMax').value = det.tempSpec.tstgMax;
+
+  const ds = document.getElementById('drDerateSelect');
+  if (det.derate && det.derate.includes('85')) ds.value = 'company';
+  else if (det.derate && det.derate.includes('70')) ds.value = 'aerospace';
+  else ds.value = '';
+  document.getElementById('drDerateValue').value = '';
+
+  document.getElementById('drNotes').value = det.notes || '';
+  renderPowerMap(det);
+
+  // 根据当前视图控制热参数区域显示
+  document.getElementById('drThermalSection').classList.toggle('show', currentView === 'thermal');
+
+  // reset tab to conds
+  switchDrawerTab('conds');
+}
+
+function togglePositionInfo() {
+  const toggle = document.getElementById('collapseToggle');
+  const content = document.getElementById('positionInfo');
+  const caret = document.getElementById('collapseCaret');
+  const isCollapsed = content.classList.contains('hidden');
+  content.classList.toggle('hidden', !isCollapsed);
+  toggle.classList.toggle('collapsed', !isCollapsed);
+}
+
+function switchDrawerTab(tab) {
+  document.querySelectorAll('#drawerTabs .dr-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('#drThermalSection .tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab));
+}
+
+// ============================================================
+// Scenarios
+// ============================================================
+function renderScenarios(det, cnt, isUnplaced) {
+  cnt = cnt || 1;
+  const list = det.scenarios || [];
+  const wrap = document.getElementById('drScenarios');
+  const head = `<div class="scenario-row-head">
+    <div>工况名</div>
+    <div style="text-align:right">Typ (W)</div>
+    <div style="text-align:right">Max (W)</div>
+    <div></div>
+  </div>`;
+  const rows = list.map(s => `
+    <div class="scenario-row">
+      <input type="text" value="${esc(s.name)}" placeholder="工况名" oninput="updateScenario('${s.id}','name',this.value)">
+      <input type="number" class="num-input" value="${s.typ}" step="0.1" oninput="updateScenario('${s.id}','typ',+this.value)">
+      <input type="number" class="num-input" value="${s.max}" step="0.1" oninput="updateScenario('${s.id}','max',+this.value)">
+      <span class="scenario-del" onclick="removeScenario('${s.id}')" title="删除">✕</span>
+    </div>`).join('');
+  const empty = list.length === 0
+    ? `<div class="scenario-empty">未配置工况 — 点击 <b>＋ 添加工况</b> 新增</div>` : '';
+  wrap.innerHTML = head + rows + empty;
+
+  // Board-level scenario summary
+  const scHint = document.getElementById('drScBoardHint');
+  if (cnt > 1 && list.length > 0 && !isUnplaced) {
+    const items = list.map(s =>
+      `${esc(s.name)} <span class="bh-val">${s.typ * cnt}</span>/<span class="bh-val">${s.max * cnt}</span>`
+    ).join(' · ');
+    scHint.className = 'dr-board-hint show';
+    scHint.innerHTML = `<span class="bh-label">板级合计 (× ${cnt})</span> ${items} W`;
+  } else {
+    scHint.className = 'dr-board-hint';
+    scHint.innerHTML = '';
+  }
+}
+
+function addScenario() {
+  if (!activeDrawerCode) return;
+  const det = CODE_DETAILS[activeDrawerCode] || (CODE_DETAILS[activeDrawerCode] = getCodeDetails(activeDrawerCode, {}));
+  if (!det.scenarios) det.scenarios = [];
+  const newS = { id: 's_' + Date.now().toString(36), name: '新工况', typ: 0, max: 0 };
+  if (det.powerParts && det.powerParts.length > 0) {
+    newS.parts = {};
+    for (const p of det.powerParts) newS.parts[p.id] = { typ: 0, max: 0 };
+  }
+  det.scenarios.push(newS);
+  renderScenarios(det);
+  renderTable();
+}
+
+function updateScenario(sid, field, value) {
+  if (!activeDrawerCode) return;
+  const det = CODE_DETAILS[activeDrawerCode];
+  if (!det) return;
+  const s = det.scenarios.find(x => x.id === sid);
+  if (s) { s[field] = value; renderTable(); }
+}
+
+function removeScenario(sid) {
+  if (!activeDrawerCode) return;
+  const det = CODE_DETAILS[activeDrawerCode];
+  if (!det) return;
+  det.scenarios = det.scenarios.filter(x => x.id !== sid);
+  renderScenarios(det);
+  renderTable();
+}
+
+// ============================================================
+// Power Breakdown (die-level decomposition)
+// ============================================================
+let pbState = null; // { code, parts: [{id,name}], values: { 'default':{pId:{typ,max}}, 's1':{...} } }
+
+function openPowerBreakdown() {
+  if (!activeDrawerCode) return;
+  const det = CODE_DETAILS[activeDrawerCode] || (CODE_DETAILS[activeDrawerCode] = getCodeDetails(activeDrawerCode, {}));
+
+  // Initialize edit state from existing data or empty
+  const parts = det.powerParts ? det.powerParts.map(p => ({ ...p })) : [];
+  const values = {};
+
+  // Default (常规热耗)
+  values['default'] = {};
+  if (det.powerPartsDefault) {
+    for (const p of parts) values['default'][p.id] = { ...(det.powerPartsDefault[p.id] || { typ: 0, max: 0 }) };
+  }
+
+  // Each scenario
+  for (const s of (det.scenarios || [])) {
+    values[s.id] = {};
+    if (s.parts) {
+      for (const p of parts) values[s.id][p.id] = { ...(s.parts[p.id] || { typ: 0, max: 0 }) };
+    }
+  }
+
+  pbState = { code: activeDrawerCode, parts, values };
+  renderPbModal();
+}
+
+function renderPbModal() {
+  let overlay = document.querySelector('.pb-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.className = 'pb-overlay';
+    overlay.onclick = e => { if (e.target === overlay) closePowerBreakdown(); };
+    document.body.appendChild(overlay);
+  }
+
+  const det = CODE_DETAILS[pbState.code] || {};
+  const scenarios = det.scenarios || [];
+  const hasParts = pbState.parts.length > 0;
+
+  // Parts chips
+  const chipsHtml = pbState.parts.map(p => `
+    <div class="pb-part-chip">
+      <input type="text" value="${esc(p.name)}" onchange="pbRenamePart('${p.id}',this.value)" placeholder="部件名">
+      <span class="pb-part-del" onclick="pbRemovePart('${p.id}')" title="删除">✕</span>
+    </div>`).join('');
+
+  // Build scenario tables
+  let tablesHtml = '';
+  if (hasParts) {
+    tablesHtml += pbScenarioTable('default', '常规热耗');
+    for (const s of scenarios) {
+      tablesHtml += pbScenarioTable(s.id, s.name);
+    }
+  } else {
+    tablesHtml = '<div class="pb-empty-hint">添加部件后，可为每个工况设置分部件功耗</div>';
+  }
+
+  overlay.innerHTML = `
+    <div class="pb-modal">
+      <div class="pb-head">
+        <span class="pb-head-title">⊞ 热耗分解</span>
+        <span class="pb-head-code">${esc(pbState.code)}</span>
+        <span class="pb-close" onclick="closePowerBreakdown()">✕</span>
+      </div>
+      <div class="pb-body">
+        <div class="pb-label">部件定义</div>
+        <div class="pb-parts">
+          ${chipsHtml}
+          <button class="pb-add-part" onclick="pbAddPart()">＋ 添加部件</button>
+        </div>
+        <div class="pb-label" style="margin-top:8px">功耗分解</div>
+        ${tablesHtml}
+      </div>
+      <div class="pb-foot">
+        ${hasParts ? `<button class="df-btn danger" onclick="pbClearAll()" style="margin-right:auto">清除分解</button>` : ''}
+        <button class="df-btn" onclick="closePowerBreakdown()">取消</button>
+        <button class="df-btn primary" onclick="pbSave()">保存</button>
+      </div>
+    </div>`;
+}
+
+function pbScenarioTable(scenarioKey, label) {
+  const parts = pbState.parts;
+  const vals = pbState.values[scenarioKey] || {};
+
+  let rows = parts.map(p => {
+    const v = vals[p.id] || { typ: 0, max: 0 };
+    return `<tr>
+      <td class="pb-part-name">${esc(p.name)}</td>
+      <td><input type="number" value="${v.typ}" step="0.1" onchange="pbUpdateVal('${scenarioKey}','${p.id}','typ',+this.value)"></td>
+      <td><input type="number" value="${v.max}" step="0.1" onchange="pbUpdateVal('${scenarioKey}','${p.id}','max',+this.value)"></td>
+    </tr>`;
+  }).join('');
+
+  const sumTyp = parts.reduce((s, p) => s + ((vals[p.id] || {}).typ || 0), 0);
+  const sumMax = parts.reduce((s, p) => s + ((vals[p.id] || {}).max || 0), 0);
+
+  return `
+    <div class="pb-scenario-head">${esc(label)}</div>
+    <table class="pb-table">
+      <tr><th>部件</th><th class="num">Typ (W)</th><th class="num">Max (W)</th></tr>
+      ${rows}
+      <tr class="pb-total">
+        <td>合计</td>
+        <td class="num">${sumTyp}</td>
+        <td class="num">${sumMax}</td>
+      </tr>
+    </table>`;
+}
+
+function closePowerBreakdown() {
+  pbState = null;
+  const overlay = document.querySelector('.pb-overlay');
+  if (overlay) overlay.remove();
+}
+
+function pbAddPart() {
+  if (!pbState) return;
+  const id = 'p_' + Date.now().toString(36);
+  pbState.parts.push({ id, name: '新部件' });
+  // Initialize values for all scenario keys
+  for (const key of Object.keys(pbState.values)) {
+    pbState.values[key][id] = { typ: 0, max: 0 };
+  }
+  // Also ensure any scenarios without entries get initialized
+  const det = CODE_DETAILS[pbState.code] || {};
+  for (const s of (det.scenarios || [])) {
+    if (!pbState.values[s.id]) pbState.values[s.id] = {};
+    if (!pbState.values[s.id][id]) pbState.values[s.id][id] = { typ: 0, max: 0 };
+  }
+  if (!pbState.values['default']) pbState.values['default'] = {};
+  if (!pbState.values['default'][id]) pbState.values['default'][id] = { typ: 0, max: 0 };
+  renderPbModal();
+}
+
+function pbRemovePart(partId) {
+  if (!pbState) return;
+  pbState.parts = pbState.parts.filter(p => p.id !== partId);
+  for (const key of Object.keys(pbState.values)) {
+    delete pbState.values[key][partId];
+  }
+  renderPbModal();
+}
+
+function pbRenamePart(partId, name) {
+  if (!pbState) return;
+  const p = pbState.parts.find(x => x.id === partId);
+  if (p) p.name = name;
+  renderPbModal();
+}
+
+function pbUpdateVal(scenarioKey, partId, field, value) {
+  if (!pbState) return;
+  if (!pbState.values[scenarioKey]) pbState.values[scenarioKey] = {};
+  if (!pbState.values[scenarioKey][partId]) pbState.values[scenarioKey][partId] = { typ: 0, max: 0 };
+  pbState.values[scenarioKey][partId][field] = value;
+  // Re-render to update totals
+  renderPbModal();
+}
+
+function pbClearAll() {
+  if (!pbState || !confirm('确认清除所有分解数据？将恢复为不分解状态。')) return;
+  pbState.parts = [];
+  pbState.values = { 'default': {} };
+  pbSave();
+}
+
+function pbSave() {
+  if (!pbState) return;
+  const det = CODE_DETAILS[pbState.code] || (CODE_DETAILS[pbState.code] = getCodeDetails(pbState.code, {}));
+
+  if (pbState.parts.length === 0) {
+    // Clear breakdown
+    delete det.powerParts;
+    delete det.powerPartsDefault;
+    for (const s of (det.scenarios || [])) delete s.parts;
+  } else {
+    det.powerParts = pbState.parts.map(p => ({ id: p.id, name: p.name }));
+
+    // Save default parts and recompute totals
+    det.powerPartsDefault = {};
+    for (const p of pbState.parts) {
+      det.powerPartsDefault[p.id] = { ...(pbState.values['default']?.[p.id] || { typ: 0, max: 0 }) };
+    }
+    det.powerTyp = pbState.parts.reduce((s, p) => s + (det.powerPartsDefault[p.id]?.typ || 0), 0);
+    det.powerMax = pbState.parts.reduce((s, p) => s + (det.powerPartsDefault[p.id]?.max || 0), 0);
+
+    // Save scenario parts and recompute totals
+    for (const s of (det.scenarios || [])) {
+      const sv = pbState.values[s.id];
+      if (sv) {
+        s.parts = {};
+        for (const p of pbState.parts) {
+          s.parts[p.id] = { ...(sv[p.id] || { typ: 0, max: 0 }) };
+        }
+        s.typ = pbState.parts.reduce((sum, p) => sum + (s.parts[p.id]?.typ || 0), 0);
+        s.max = pbState.parts.reduce((sum, p) => sum + (s.parts[p.id]?.max || 0), 0);
+      }
+    }
+  }
+
+  closePowerBreakdown();
+  // Refresh drawer and table
+  const rows = aggregateByCode(currentConfigId);
+  const r = rows.find(x => x.rowKey === activeRowKey);
+  if (r) fillDrawer(r);
+  renderTable();
+}
+
+// ============================================================
+// PowerMap
+// ============================================================
+function renderPowerMap(det) {
+  const wrap = document.getElementById('drPmCard');
+  if (!det.powermap) {
+    wrap.innerHTML = `
+      <div class="pm-empty">
+        <div class="pm-ico">🔥</div>
+        <div class="pm-ttl">尚未上传 PowerMap</div>
+        <div class="pm-hint">支持 die 级功耗分布数据，作为黑盒附件传递给热仿真。支持 .xlsx / .csv</div>
+        <button class="pm-upload-btn" onclick="triggerPmUpload()">↑ 上传 PowerMap</button>
+      </div>`;
+  } else {
+    const pm = det.powermap;
+    wrap.innerHTML = `
+      <div class="pm-loaded">
+        <div class="pm-file-row">
+          <span class="pm-file-ico">📊</span>
+          <span class="pm-file-name">${esc(pm.name)}</span>
+          <span class="pm-file-meta">${esc(pm.size)} · ${esc(pm.updatedAt)}</span>
+          <span class="pm-file-actions">
+            <button class="op-btn" onclick="triggerPmUpload()">替换</button>
+            <button class="op-btn danger" onclick="removePm()">删除</button>
+          </span>
+        </div>
+        ${renderPmHeatmap(pm)}
+        <div class="pm-stats">
+          <span>峰值 <span class="pm-v">${pm.peak} W/cell</span></span>
+          <span>均值 <span class="pm-v">${pm.avg} W/cell</span></span>
+          <span>网格 <span class="pm-v">${pm.grid}×${pm.grid}</span></span>
+        </div>
+      </div>`;
+  }
+}
+
+function renderPmHeatmap(pm) {
+  const N = pm.grid, cs = 22;
+  const w = N * cs, h = N * cs;
+  let seed = N * 7919;
+  function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed % 1000) / 1000; }
+  const cx = (N - 1) / 2, cy = (N - 1) / 2;
+  const maxD = Math.sqrt(cx * cx + cy * cy);
+  const cells = [];
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const d = Math.sqrt((i - cx) ** 2 + (j - cy) ** 2);
+      const v = Math.max(0, Math.min(1, (1 - d / maxD) * 0.85 + (rnd() - 0.5) * 0.35));
+      cells.push(`<rect x="${j*cs}" y="${i*cs}" width="${cs-1}" height="${cs-1}" fill="${heatColor(v)}" rx="2"/>`);
+    }
+  }
+  return `
+    <div class="pm-heatmap">
+      <div class="pm-heatmap-title">
+        <span>Die 功耗分布预览（mock）</span>
+        <div class="pm-scale"><span>低</span><div class="pm-gradient"></div><span>高</span></div>
+      </div>
+      <svg class="pm-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="max-height:200px">${cells.join('')}</svg>
+    </div>`;
+}
+
+function heatColor(v) {
+  if (v < 0.5) {
+    const t = v * 2;
+    return `rgb(${Math.round(30+(251-30)*t)},${Math.round(58+(191-58)*t)},${Math.round(138+(36-138)*t)})`;
+  }
+  const t = (v - 0.5) * 2;
+  return `rgb(${Math.round(251+(220-251)*t)},${Math.round(191+(38-191)*t)},${Math.round(36+(38-36)*t)})`;
+}
+
+function triggerPmUpload() { document.getElementById('drPmFile').click(); }
+
+function onPmFileSelected(ev) {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f || !activeDrawerCode) return;
+  const det = CODE_DETAILS[activeDrawerCode] || (CODE_DETAILS[activeDrawerCode] = getCodeDetails(activeDrawerCode, {}));
+  det.powermap = {
+    name: f.name,
+    size: (f.size / 1024).toFixed(1) + ' KB',
+    updatedAt: new Date().toISOString().slice(0, 10),
+    grid: 12,
+    peak: Math.round(35 + Math.random() * 50),
+    avg: Math.round(10 + Math.random() * 25),
+  };
+  ev.target.value = '';
+  renderPowerMap(det);
+  renderTable();
+}
+
+function removePm() {
+  if (!activeDrawerCode || !confirm('确认删除此 PowerMap?')) return;
+  const det = CODE_DETAILS[activeDrawerCode];
+  if (det) { det.powermap = null; renderPowerMap(det); renderTable(); }
+}
+
+// ============================================================
+// Drawer footer actions
+// ============================================================
+function onDrawerSave() {
+  if (!activeDrawerCode) return;
+  const det = CODE_DETAILS[activeDrawerCode] || (CODE_DETAILS[activeDrawerCode] = getCodeDetails(activeDrawerCode, {}));
+  det.powerTyp = +document.getElementById('drPwrTyp').value || 0;
+  det.powerMax = +document.getElementById('drPwrMax').value || 0;
+  det.rTheta = {
+    jc: +document.getElementById('drRjc').value || 0,
+    jb: +document.getElementById('drRjb').value || 0,
+    ja: +document.getElementById('drRja').value || 0,
+  };
+  det.tempSpec = {
+    tjMax:  +document.getElementById('drTjMax').value || 0,
+    topMax: +document.getElementById('drTopMax').value || 0,
+    topMin: +document.getElementById('drTopMin').value || 0,
+    tstgMax:+document.getElementById('drTstgMax').value || 0,
+  };
+  det.notes = document.getElementById('drNotes').value;
+  renderTable();
+  const tip = document.createElement('div');
+  tip.textContent = '✓ 已保存';
+  tip.style.cssText = 'position:fixed;left:50%;top:72px;transform:translateX(-50%);background:#2e7d32;color:white;padding:7px 16px;border-radius:5px;font-size:12.5px;z-index:500;box-shadow:0 3px 10px rgba(46,125,50,.35);pointer-events:none';
+  document.body.appendChild(tip);
+  setTimeout(() => tip.remove(), 1600);
+}
+
+function onDrawerDelete() {
+  if (!activeDrawerCode) return;
+  if (!confirm(`确认从本说明书中移除编码 ${activeDrawerCode}？\n(不影响全量器件表)`)) return;
+  alert('mock: 已移除');
+  closeDrawer();
+}
+
+function openPdf(code) {
+  alert(`mock: 打开 ${code || activeDrawerCode} 的手册 PDF`);
+}
+
+// ============================================================
+// Overview panel
+// ============================================================
+function toggleOverview() {
+  const panel = document.getElementById('overviewPanel');
+  const btn = document.getElementById('overviewBtn');
+  panel.classList.toggle('show');
+  btn.classList.toggle('active');
+  if (panel.classList.contains('show')) renderOverview();
+}
+
+function renderOverview() {
+  const normList = Store.getNormalizedComponents();
+  const cfgs = Store.configurations;
+  if (normList.length === 0) {
+    document.getElementById('overviewTableWrap').innerHTML =
+      '<div style="padding:16px;text-align:center;color:#92400e">本单板暂无支持归一化的位号</div>';
+    return;
+  }
+  const header = `<tr>
+    <th>位号</th><th>器件</th>
+    ${cfgs.map(c => `<th class="${c.id === currentConfigId ? 'cur' : ''}">${esc(c.name)}${c.id === currentConfigId ? ' ●' : ''}</th>`).join('')}
+  </tr>`;
+  const rows = normList.map(c => {
+    const cells = cfgs.map(cfg => {
+      const st = Store.getStatus(cfg.id, c.id);
+      const code = Store.getEffectiveCode(cfg.id, c.id);
+      const curCls = cfg.id === currentConfigId ? ' cur' : '';
+      if (st === 'unplaced') return `<td class="unp${curCls}"><span class="ov-code">${esc(code)}</span></td>`;
+      const cls = code === c.code ? 'def' : 'alt';
+      return `<td class="${cls}${curCls}"><span class="ov-code">${esc(code)}</span></td>`;
+    }).join('');
+    return `<tr>
+      <td class="ov-comp">${c.id}</td>
+      <td>${esc(c.name)}</td>
+      ${cells}
+    </tr>`;
+  }).join('');
+  document.getElementById('overviewTableWrap').innerHTML =
+    `<table class="overview-table"><thead>${header}</thead><tbody>${rows}</tbody></table>`;
+}
+
+// ============================================================
+// Render entry
+// ============================================================
+function render() {
+  renderCfgSwitcher();
+  renderViewMenuConfigs();
+  renderDeviceTree();
+  renderBoard();
+  renderTable();
+  if (document.getElementById('overviewPanel').classList.contains('show')) renderOverview();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDrawer();
+});
+
+Store.subscribe(render);
+render();
+</script>
+</body>
+</html>
